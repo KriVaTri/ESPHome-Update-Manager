@@ -1321,10 +1321,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         _LOGGER.info("Removed legacy www directory: %s", legacy_dir)
 
     # Remove storage file
-    storage_path = Path(hass.config.path(".storage")) / STORAGE_KEY
-    if await hass.async_add_executor_job(storage_path.exists):
-        await hass.async_add_executor_job(storage_path.unlink)
-        _LOGGER.info("Removed storage file: %s", storage_path)
+    await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_remove()
+    _LOGGER.info("Removed storage file: %s", STORAGE_KEY)
 
 
 # ── Auto-update logic ──────────────────────────────────────────────
