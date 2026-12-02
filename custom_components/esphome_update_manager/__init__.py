@@ -2438,7 +2438,7 @@ def _get_device_ip(hass: HomeAssistant, device_id: str | None) -> str | None:
     if not host:
         return None
     host = str(host).strip()
-    # Strip a trailing port if present (e.g. "192.168.1.50:6053")
+    # Strip a trailing port if present (e.g. "<ip-address>:6053")
     candidate = host.rsplit(":", 1)[0] if host.count(":") == 1 and "." in host else host
     try:
         import ipaddress
