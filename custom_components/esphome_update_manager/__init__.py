@@ -1,7 +1,6 @@
 """ESPHome Update Manager integration."""
 from __future__ import annotations
 
-import os
 import shutil
 import logging
 import json
@@ -2188,54 +2187,70 @@ async def async_handle_force_install(hass: HomeAssistant, call: ServiceCall) -> 
 
 # ── Supervisor / Add-on helpers ────────────────────────────────────
 
-async def _supervisor_api(hass: HomeAssistant, method: str, path: str) -> dict | None:
-    """Call the Supervisor API."""
+def _get_supervisor_client(hass: HomeAssistant):
+    """Return HA's own Supervisor client, or None when not on a Supervisor install.
 
-    # Skip silently on non-Supervisor installs (Container / Core)
-    token = os.environ.get("SUPERVISOR_TOKEN")
-    if not token:
-        return None
+    Uses homeassistant.components.hassio.get_supervisor_client(), which talks to
+    the Supervisor the same way Core does (over the Unix socket on current
+    versions), so no SUPERVISOR_TOKEN is needed and no deprecation repair is raised.
+    """
+    from homeassistant.helpers.hassio import is_hassio
 
-    try:
-        session = async_get_clientsession(hass)
-        url = f"http://supervisor{path}"
-        headers = {"Authorization": f"Bearer {token}"}
+    if not is_hassio(hass):
+        return None  # Container / Core install: no add-ons
+    from homeassistant.components.hassio import get_supervisor_client
 
-        if method == "GET":
-            resp = await session.get(url, headers=headers)
-        elif method == "POST":
-            resp = await session.post(url, headers=headers)
-        else:
-            return None
-
-        if resp.status == 200:
-            return await resp.json()
-        else:
-            _LOGGER.warning("Supervisor API %s %s returned %s", method, path, resp.status)
-            return None
-    except Exception as err:
-        _LOGGER.error("Supervisor API call failed: %s", err)
-        return None
+    return get_supervisor_client(hass)
 
 
 async def async_get_addon_info(hass: HomeAssistant, slug: str) -> dict | None:
-    """Get add-on info from Supervisor."""
-    result = await _supervisor_api(hass, "GET", f"/addons/{slug}/info")
-    if result and result.get("result") == "ok":
-        return result.get("data", {})
-    return None
+    """Get add-on info from Supervisor (only the fields we use: state, name)."""
+    client = _get_supervisor_client(hass)
+    if client is None:
+        return None
+
+    from aiohasupervisor import SupervisorError, SupervisorNotFoundError
+
+    try:
+        info = await client.addons.addon_info(slug)
+    except SupervisorNotFoundError:
+        return None  # add-on not installed
+    except SupervisorError as err:
+        _LOGGER.warning("Supervisor: could not get info for add-on %s: %s", slug, err)
+        return None
+    return {"state": str(info.state), "name": info.name}
 
 
 async def async_stop_addon(hass: HomeAssistant, slug: str) -> bool:
     """Stop an add-on."""
-    result = await _supervisor_api(hass, "POST", f"/addons/{slug}/stop")
-    return result is not None and result.get("result") == "ok"
+    client = _get_supervisor_client(hass)
+    if client is None:
+        return False
+
+    from aiohasupervisor import SupervisorError
+
+    try:
+        await client.addons.stop_addon(slug)
+    except SupervisorError as err:
+        _LOGGER.warning("Supervisor: could not stop add-on %s: %s", slug, err)
+        return False
+    return True
 
 
 async def async_start_addon(hass: HomeAssistant, slug: str) -> bool:
     """Start an add-on."""
-    result = await _supervisor_api(hass, "POST", f"/addons/{slug}/start")
-    return result is not None and result.get("result") == "ok"
+    client = _get_supervisor_client(hass)
+    if client is None:
+        return False
+
+    from aiohasupervisor import SupervisorError
+
+    try:
+        await client.addons.start_addon(slug)
+    except SupervisorError as err:
+        _LOGGER.warning("Supervisor: could not start add-on %s: %s", slug, err)
+        return False
+    return True
 
 
 # ── Version / device helpers ──────────────────────────────────────
