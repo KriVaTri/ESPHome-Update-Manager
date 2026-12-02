@@ -310,7 +310,7 @@ class ESPHomeUpdateManagerOptionsFlow(config_entries.OptionsFlowWithConfigEntry)
             data_schema=vol.Schema(schema_dict),
             errors=errors,
             description_placeholders={
-                "example_url": "http://192.168.1.100:6052",
+                "example_url": "http://<ip-address>:6052",
                 "password_set": "••••••••" if has_password else "",
             },
         )
