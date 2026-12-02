@@ -168,7 +168,7 @@ class ESPHomeUpdateManagerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }),
             errors=errors,
             description_placeholders={
-                "example_url": "http://192.168.1.100:6052",
+                "example_url": "http://<ip-address>:6052",
             },
         )
 
