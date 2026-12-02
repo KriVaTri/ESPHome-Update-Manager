@@ -2,7 +2,7 @@ import {
   LitElement,
   html,
   css,
-} from "./lit/lit-element.js";
+} from "./lit/lit-core.min.js";
 
 const ENABLING_TIMEOUT_MS = 90000;
 const UPDATING_TIMEOUT_MS = 1200000;
@@ -1877,7 +1877,7 @@ render() {
           ` : ""}
 
           <h1>
-            <img src="/esphome_update_manager_static/brand/logo.png"
+            <img src="/esphome_update_manager_static/brand/icon.png"
                 style="height: 40px; vertical-align: middle; margin-right: 12px;">
             ESPHome Update Manager
             <span class="header-spacer"></span>
