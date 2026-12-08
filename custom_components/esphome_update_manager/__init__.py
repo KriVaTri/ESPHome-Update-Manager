@@ -2438,7 +2438,7 @@ def _get_device_ip(hass: HomeAssistant, device_id: str | None) -> str | None:
     if not host:
         return None
     host = str(host).strip()
-    # Strip a trailing port if present (e.g. "<ip-address>:6053")
+    # Strip a trailing port if present (e.g. "192.168.1.50:6053")
     candidate = host.rsplit(":", 1)[0] if host.count(":") == 1 and "." in host else host
     try:
         import ipaddress
@@ -3048,6 +3048,14 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
         
         # Skip non-ESPHome firmware - check raw sw_version
         if not _is_esphome_version(device.sw_version):
+            continue
+
+        # Skip devices without a recognisable ESPHome version
+        if not installed:
+            _LOGGER.debug(
+                "Skipping %s: no ESPHome version in sw_version %r",
+                name, device.sw_version,
+            )
             continue
         
         # Determine if this is an external device and if it can be updated
