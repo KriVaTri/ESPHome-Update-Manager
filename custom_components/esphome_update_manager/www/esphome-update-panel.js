@@ -45,6 +45,7 @@ class ESPHomeUpdatePanel extends LitElement {
       cardMode: { type: Boolean },
       cardConfig: { type: Object },
       _operation: { type: String },
+      _showResultsPopup: { type: Boolean },
     };
   }
 
@@ -94,6 +95,7 @@ class ESPHomeUpdatePanel extends LitElement {
     this.cardMode = false;
     this.cardConfig = {};
     this._operation = "force_install";
+    this._showResultsPopup = false;
   }
 
   connectedCallback() {
@@ -128,7 +130,7 @@ class ESPHomeUpdatePanel extends LitElement {
     this._documentClickHandler = (e) => {
       if (this._showMenu) {
         const menu = this.shadowRoot?.querySelector('.header-menu');
-        const menuBtn = this.shadowRoot?.querySelector('.menu-btn');
+        const menuBtn = this.shadowRoot?.querySelector('.btn-log-mode');
         if (menu && !menu.contains(e.composedPath()[0]) &&
             menuBtn && !menuBtn.contains(e.composedPath()[0])) {
           this._showMenu = false;
@@ -237,6 +239,7 @@ class ESPHomeUpdatePanel extends LitElement {
 
   updated(changedProps) {
     this._fitDeviceSummary();
+    this._updateLightAttr();
     if (changedProps.has("cardMode")) {
       if (this.cardMode) {
         this.setAttribute('cardmode', '');
@@ -253,6 +256,33 @@ class ESPHomeUpdatePanel extends LitElement {
       }
     }
     this._prevHassStates = curr;
+  }
+
+  _updateLightAttr() {
+    const raw = getComputedStyle(this).getPropertyValue('--primary-background-color').trim();
+    if (raw !== this._lightRaw) {
+      this._lightRaw = raw;
+      this._isLight = raw ? this._isLightColor(raw) : this.hass?.themes?.darkMode === false;
+    }
+    this.toggleAttribute('light', !!this._isLight);
+  }
+
+  _isLightColor(value) {
+    if (!this._colorCtx) this._colorCtx = document.createElement('canvas').getContext('2d');
+    const ctx = this._colorCtx;
+    ctx.fillStyle = '#000';
+    ctx.fillStyle = value;
+    const norm = ctx.fillStyle;
+    let r, g, b;
+    if (norm.startsWith('#')) {
+      r = parseInt(norm.slice(1, 3), 16);
+      g = parseInt(norm.slice(3, 5), 16);
+      b = parseInt(norm.slice(5, 7), 16);
+    } else {
+      const m = norm.match(/[\d.]+/g) || [0, 0, 0];
+      [r, g, b] = [+m[0], +m[1], +m[2]];
+    }
+    return 0.299 * r + 0.587 * g + 0.114 * b > 128;
   }
 
   _hasRelevantChange(prev, curr) {
@@ -1087,17 +1117,26 @@ class ESPHomeUpdatePanel extends LitElement {
   // ── Rendering helpers ───────────────────────────────────────────
 
   _statusIcon(status) {
-    const icons = {
-      queued: "⏳", running: "🔄", success: "✅",
-      failed: "❌", cancelled: "⛔", skipped: "⏭️",
+    const map = {
+      queued: ["mdi:clock-outline", "#9aa0a6"],
+      running: ["mdi:loading", "#4db5ff"],
+      success: ["mdi:check-circle-outline", "#3ecf6e"],
+      failed: ["mdi:alert-circle-outline", "#ff6b60"],
+      cancelled: ["mdi:cancel", "#ffb020"],
+      skipped: ["mdi:skip-next-circle-outline", "#d08ae8"],
     };
-    return icons[status] || "❓";
+    const [icon, color] = map[status] || ["mdi:help-circle-outline", "#9aa0a6"];
+    return html`<ha-icon class="${status === 'running' ? 'spin-icon' : ''}" icon="${icon}"
+      style="color: ${color}; --mdc-icon-size: 20px; display: inline-flex;"></ha-icon>`;
   }
 
   _onlineIcon(online) {
-    if (online === true) return "🟢";
-    if (online === false) return "🔴";
-    return "🟡";
+    const [color, icon, label] =
+      online === true ? ["#3ecf6e", "mdi:check-network-outline", "Online"]
+      : online === false ? ["#ff6b60", "mdi:network-off-outline", "Offline"]
+      : ["#ffb020", "mdi:help-network-outline", "Unknown"];
+    return html`<ha-icon icon="${icon}" title="${label}"
+      style="color: ${color}; --mdc-icon-size: 16px; display: inline-flex; vertical-align: middle;"></ha-icon>`;
   }
 
   _getStatusText() {
@@ -1320,8 +1359,8 @@ class ESPHomeUpdatePanel extends LitElement {
       h1 {
         margin: 0 0 8px;
         padding: 8px 16px;
-        background: var(--secondary-background-color, #e0e0e0);
-        opacity: 1;
+        background: color-mix(in srgb, var(--secondary-background-color, #e0e0e0) 80%, var(--primary-background-color, #fff));
+        color: color-mix(in srgb, var(--primary-text-color) 80%, transparent);
         display: flex;
         align-items: center;
       }
@@ -1394,7 +1433,7 @@ class ESPHomeUpdatePanel extends LitElement {
       .toolbar { 
         display: flex; align-items: center; gap: 8px;
         margin: 8px 0; padding: 6px 12px 6px 20px;
-        background: #aaa; border-radius: 8px;
+        background: #222; border-radius: 8px;
         position: relative;
       }
       .auto-update-select {
@@ -1439,8 +1478,7 @@ class ESPHomeUpdatePanel extends LitElement {
       .refresh-btn svg { width: 18px; height: 18px; display: block; }
       .refresh-btn.spinning svg { animation: spin 1s linear infinite; }
       .refresh-btn:hover:not(:disabled) { color: #fff; }
-      .toolbar.force-mode { background: #aaa; }
-      .toolbar-info { flex: 1; color: #333; font-size: 0.9em; }
+      .toolbar-info { flex: 1; color: #ccc; font-size: 0.9em; }
       .toolbar.header-menu { font-size: 14px; }
       .device-list {
         margin: 0;
@@ -1507,17 +1545,41 @@ class ESPHomeUpdatePanel extends LitElement {
         box-sizing: border-box;
       }
       button:disabled { cursor: default; }
-      .btn-uptodate { background: #4caf50; color: white; opacity: 0.8; }
-      .btn-enable { background: #ff9800; color: white; }
-      .btn-enable:hover:not(:disabled) { background: #f57c00; }
-      .btn-enabling { background: #ff9800; color: white; opacity: 0.9; }
-      .btn-update { background: #2196f3; color: white; }
-      .btn-update:hover:not(:disabled) { background: #1976d2; }
-      .btn-updating { background: #2196f3; color: white; opacity: 0.9; }
-      .btn-unavailable { background: #58a9eb; color: white; opacity: 0.8; }
-      .btn-offline { background: #666; color: white; opacity: 0.8; }
-      .btn-skipped { background: #9c27b0; color: white; opacity: 0.8; }
-      .btn-excluded { background: #9c27b0; color: white; opacity: 0.8; }
+      .device-row > button {
+        min-width: 110px;
+        justify-content: center;
+        border-radius: 10px;
+        font-family: inherit;
+        font-weight: 600;
+        transition: filter 0.15s;
+      }
+      .device-row > button:hover:not(:disabled) { filter: brightness(1.3); }
+
+      .btn-uptodate { background: #16301f; color: #3ecf6e; }
+      .btn-update,
+      .btn-updating { background: #14283d; color: #4db5ff; }
+      .btn-enable,
+      .btn-enabling { background: #3a2a10; color: #ffb020; }
+      .btn-unavailable { background: #1c2a38; color: #7fb8e6; }
+      .btn-offline { background: #2b2b2b; color: #a0a0a0; }
+      .btn-skipped,
+      .btn-excluded { background: #2e1a38; color: #d08ae8; }
+
+      .btn-uptodate::before,
+      .btn-update::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        background: currentColor;
+        -webkit-mask: var(--btn-icon) center / contain no-repeat;
+        mask: var(--btn-icon) center / contain no-repeat;
+      }
+      .btn-uptodate {
+        --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E");
+      }
+      .btn-update {
+        --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12l1.4 1.4L11 7.8V20h2V7.8l5.6 5.6L20 12l-8-8z'/%3E%3C/svg%3E");
+      }
       .btn-select-all {
         flex: 0 0 24px;
         width: 24px;
@@ -1539,55 +1601,41 @@ class ESPHomeUpdatePanel extends LitElement {
       .btn-force-install,
       .btn-cancel,
       .btn-cancel-mode { line-height: 1; }
-      .btn-select-all input[type="checkbox"]:disabled { opacity: 0.6; filter: brightness(2); }
+      .btn-select-all input[type="checkbox"]:disabled { opacity: 0.25; }
 
-      /* Mode toggle buttons (UPD/FRC/EXC/LOG) - small, fixed width */
+      .toolbar > button {
+        border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-radius: 10px;
+        font-family: inherit;
+        font-weight: 600;
+        transition: filter 0.15s;
+      }
+      .toolbar > button:hover:not(:disabled) { filter: brightness(1.3); }
+
       .btn-mode-toggle {
         min-width: 48px;
         padding: 6px 10px;
-        font-weight: 700;
         letter-spacing: 0.5px;
         justify-content: center;
       }
-      .btn-upd { background: #2196f3; color: white; }
-      .btn-upd:hover:not(:disabled) { background: #1976d2; }
-      .btn-upd:disabled { background: #666; color: #ccc; }
-      .btn-frc { background: #4caf50; color: white; }
-      .btn-frc:hover:not(:disabled) { background: #3e9140; }
-      .btn-frc:disabled { background: #666; color: #ccc; }
-      .btn-exc { background: #9c27b0; color: white; }
-      .btn-exc:hover:not(:disabled) { background: #7b1fa2; }
-      .btn-exc:disabled { background: #666; color: #ccc; }
-      .btn-log-mode { background: #00897b; color: white; }
-      .btn-log-mode:hover:not(:disabled) { background: #00695c; }
+      .btn-batch-update,
+      .btn-force-install,
+      .btn-exclude-confirm { min-width: 175px; justify-content: center; }
 
-      /* Active confirm buttons (full size with text + count) */
-      .btn-batch-update { background: #2196f3; color: white; min-width: 175px; justify-content: center; }
-      .btn-batch-update:hover:not(:disabled) { background: #1976d2; }
-      .btn-batch-update:disabled { background: #666; }
-      .btn-force-install { background: #4caf50; color: white; min-width: 175px; justify-content: center; }
-      .btn-force-install:hover:not(:disabled) { background: #3e9140; }
-      .btn-force-install:disabled { background: #666; }
-      .btn-exclude-confirm { background: #9c27b0; color: white; min-width: 175px; justify-content: center; }
-      .btn-exclude-confirm:hover:not(:disabled) { background: #7b1fa2; }
-      .btn-exclude-confirm:disabled { background: #666; }
-
-      .btn-icon-only { padding: 6px 10px; min-width: auto; }
-      .btn-cancel {
-        background: #f44336;
-        color: white;
-        padding-top: 6px;
-        padding-bottom: 5px;
-      }
-      .btn-cancel:hover:not(:disabled) { background: #c62828; }
-      .btn-cancel:disabled { opacity: 0.7; cursor: not-allowed; }
-      .btn-cancel-mode { background: #666; color: #eee; min-width: 45px; justify-content: center; font-size: 0.9em; font-weight: 600; }
-      .btn-cancel-mode:hover { background: #555; }
+      .btn-upd, .btn-batch-update { background: #14283d; color: #4db5ff; }
+      .btn-frc, .btn-force-install { background: #16301f; color: #3ecf6e; }
+      .btn-exc, .btn-exclude-confirm { background: #2e1a38; color: #d08ae8; }
+      .btn-log-mode { background: #0f2e2b; color: #3cc9b8; }
+      .btn-cancel { background: #3a1a1a; color: #ff6b60; padding-top: 6px; padding-bottom: 5px; }
+      .btn-cancel-mode { background: #333; color: #ddd; min-width: 45px; justify-content: center; font-size: 0.9em; }
+      .btn-icon-only { padding: 6px 10px; }
+      .toolbar > button:disabled { background: #2b2b2b; color: #777; }
+      .btn-cancel:disabled { cursor: not-allowed; }
       .spinner {
         display: inline-block;
         width: 12px; height: 12px;
-        border: 2px solid rgba(255,255,255,0.3);
-        border-top-color: white;
+        border: 2px solid currentColor;
+        border-top-color: transparent;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
       }
@@ -1829,6 +1877,239 @@ class ESPHomeUpdatePanel extends LitElement {
         .result-row { padding-left: 10px; padding-right: 10px; }
         .name { cursor: pointer; }
       }
+
+      /* Top bars */
+      :host {
+        --eum-bar-bg: color-mix(in srgb, var(--primary-background-color, #111) 12%, #1a1a1a);
+        --eum-bar-border: color-mix(in srgb, var(--primary-background-color, #111) 12%, #2c2c2c);
+      }
+      .addon-option,
+      .toolbar,
+      .toolbar.force-mode {
+        background: var(--eum-bar-bg);
+        border: 1px solid var(--eum-bar-border);
+        border-radius: 6px;
+      }
+      .auto-update-select,
+      .auto-update-select:focus,
+      .auto-update-select:focus-visible {
+        background: var(--eum-bar-bg);
+        border-color: var(--eum-bar-bg);
+      }
+
+      /* Running / Disabled badges */
+      .addon-option .addon-status {
+        padding: 4px 10px;
+        margin-top: -3px;
+        margin-bottom: -3px;
+        border-radius: 8px;
+        font-weight: 600;
+      }
+      .addon-running { background: #16301f; color: #3ecf6e; }
+      .addon-stopped { background: #3a1a1a; color: #ff6b60; }
+      .addon-stopping,
+      .addon-starting { background: #3a2a10; color: #ffb020; }
+
+      /* Column headers */
+      .device-row.device-list-header {
+        padding-top: 14px;
+        padding-bottom: 14px;
+      }
+      .content .device-list-header .header-label {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        color: color-mix(in srgb, var(--primary-text-color) 80%, transparent);
+      }
+      .device-list-header .btn-placeholder {
+        box-sizing: border-box;
+        width: 110px;
+        min-width: 110px;
+        padding: 0;
+        justify-content: center;
+      }
+        
+      /* Softer lines, green accents */
+      .device-row { border-bottom: 1px solid color-mix(in srgb, var(--secondary-text-color) 20%, transparent); }
+      .device-list-header,
+      .device-list { border-bottom: 1px solid color-mix(in srgb, var(--secondary-text-color) 35%, transparent); }
+      .version .arrow { color: #3ecf6e; }
+      .checkbox-col input[type="checkbox"],
+      .btn-select-all input[type="checkbox"],
+      .addon-option input[type="checkbox"] { accent-color: #4198da; }
+      .device-list .name:not(.failed) { color: color-mix(in srgb, var(--primary-text-color) 80%, transparent); }
+
+      /* Results popup */
+      .btn-results {
+        margin-left: auto;
+        margin-right: 12px;
+        background: #2b2b2b;
+        color: #cfd3d8;
+        gap: 6px;
+      }
+      .btn-results ha-icon { --mdc-icon-size: 16px; display: inline-flex; }
+      .btn-results.active { background: #14283d; color: #4db5ff; }
+      .btn-results.active ha-icon { animation: pulse 1.4s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: 0.35; } }
+      .spin-icon { animation: spin 1s linear infinite; }
+      .results-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid color-mix(in srgb, var(--secondary-text-color) 20%, transparent);
+      }
+      .results-row:last-child { border-bottom: none; }
+      .r-main { flex: 1; min-width: 0; }
+      .r-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .r-error { color: #ff6b60; font-size: 0.85em; margin-top: 2px; }
+      .r-status { font-size: 0.85em; color: var(--secondary-text-color); }
+      .r-empty { color: var(--secondary-text-color); padding: 8px 0; }
+      .results-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 20px;
+        border-top: 1px solid #444;
+      }
+      /* Popups */
+      .log-overlay { background: rgba(0, 0, 0, 0.65); }
+      .log-popup {
+        background: var(--eum-bar-bg);
+        border: 1px solid var(--eum-bar-border);
+        border-radius: 10px;
+        color: #ddd;
+      }
+      .log-popup-header {
+        padding: 14px 20px;
+        border-bottom: 1px solid var(--eum-bar-border);
+      }
+      .log-popup-header h2 {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: #ddd;
+      }
+      .log-popup-close {
+        width: 28px;
+        height: 28px;
+        min-height: 0;
+        padding: 0;
+        justify-content: center;
+        border-radius: 50%;
+        font-size: 16px;
+        color: #9aa0a6;
+      }
+      .log-popup-close:hover { background: rgba(255, 255, 255, 0.1); color: #ff6b60; }
+      .log-popup-content pre {
+        background: rgba(0, 0, 0, 0.25);
+        border: 1px solid var(--eum-bar-border);
+        border-radius: 6px;
+        padding: 12px;
+        color: #ccc;
+        font-size: 0.8em;
+      }
+      .results-row { border-bottom-color: rgba(255, 255, 255, 0.08); }
+      .r-name { color: #ddd; }
+      .r-status { color: #9aa0a6; }
+      .r-empty { color: #9aa0a6; }
+      .results-actions { border-top: 1px solid var(--eum-bar-border); }
+      .results-actions button {
+        border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-radius: 10px;
+        padding: 6px 14px;
+        font-size: 0.85em;
+        font-weight: 600;
+        font-family: inherit;
+        transition: filter 0.15s;
+      }
+      .results-actions button:hover { filter: brightness(1.3); }
+      .results-actions .btn-log { background: #0f2e2b; color: #3cc9b8; }
+      .results-actions .btn-clear { background: #3a1a1a; color: #ff6b60; }
+      .log-popup-header h2 { display: flex; align-items: center; gap: 8px; }
+      .log-popup-header h2 ha-icon { --mdc-icon-size: 18px; color: #3cc9b8; }
+      .log-popup-content pre ha-icon {
+        --mdc-icon-size: 1.1em;
+        width: 2ch;
+        height: 1em;
+        vertical-align: middle;
+        position: relative;
+        top: -0.15em;
+      }
+      /* Menu */
+      .header-menu {
+        background: var(--eum-bar-bg);
+        border: 1px solid var(--eum-bar-border);
+        border-radius: 10px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+        min-width: 220px;
+        padding: 4px;
+        color: #ddd;
+      }
+      .menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 500;
+        color: #ddd;
+      }
+      .menu-item.current-log { font-size: 14px; }
+      .menu-item:hover { background: rgba(255, 255, 255, 0.08); }
+      .menu-item ha-icon { --mdc-icon-size: 18px; flex-shrink: 0; }
+      .menu-section-title {
+        padding: 8px 12px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 1px;
+        color: #9aa0a6;
+      }
+      .menu-divider { background: var(--eum-bar-border); margin: 4px 6px; }
+      .no-backups { padding: 8px 12px; font-size: 13px; color: #9aa0a6; }
+      .results-actions button ha-icon { --mdc-icon-size: 16px; display: inline-flex; }
+      
+      /* Light mode: softer device buttons */
+      :host([light]) .device-row > button { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+      :host([light]) .btn-uptodate { background: #dff3e6; color: #1b7a40; }
+      :host([light]) .btn-update,
+      :host([light]) .btn-updating { background: #dcebfa; color: #1565a8; }
+      :host([light]) .btn-enable,
+      :host([light]) .btn-enabling { background: #fdefd5; color: #9a6200; }
+      :host([light]) .btn-unavailable { background: #e0ecf6; color: #3a6f98; }
+      :host([light]) .btn-offline { background: #e8e8e8; color: #6b6b6b; }
+      :host([light]) .btn-skipped,
+      :host([light]) .btn-excluded { background: #f1e3f6; color: #8a3fa8; }
+      
+      /* Log menu under the LOG button */
+      .log-menu-wrap { position: relative; display: inline-flex; }
+      .log-menu-wrap > button {
+        border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+        border-radius: 10px;
+        font-family: inherit;
+        font-weight: 600;
+        transition: filter 0.15s;
+      }
+      .log-menu-wrap > button:hover:not(:disabled) { filter: brightness(1.3); }
+      .log-menu-wrap .header-menu {
+        margin-top: 6px;
+        right: auto;
+        left: 0;
+      }
+      @media (max-width: 600px) {
+        .log-menu-wrap .header-menu {
+          left: 50%;
+          transform: translateX(-50%);
+        }
+      }
+      @media (max-width: 600px) {
+        h1 { font-size: 20px; padding: 6px 12px; }
+        h1 img { height: 32px !important; margin-right: 10px !important; }
+      }
+      .addon-option input[type="checkbox"]:disabled { opacity: 0.25; }
     `;
   }
 
@@ -1862,7 +2143,7 @@ render() {
       ` : ""}
 
       ${this._showLogPopup ? this._renderLogPopup() : ""}
-
+      ${this._showResultsPopup ? this._renderResultsPopup(allResults) : ""}
       ${this.cardMode && !cfg.show_header ? "" : html`
         <div class="header-wrapper">
           ${(this.narrow || this.hass?.dockedSidebar === "always_hidden") ? html`
@@ -1880,11 +2161,6 @@ render() {
             <img src="/esphome_update_manager_static/brand/icon.png"
                 style="height: 40px; vertical-align: middle; margin-right: 12px;">
             ESPHome Update Manager
-            <span class="header-spacer"></span>
-            <div class="header-menu-container">
-              <button class="menu-btn" @click=${this._toggleMenu} title="View logs">⋮</button>
-              ${this._showMenu ? this._renderMenu() : ""}
-            </div>
           </h1>
         </div>
       `}
@@ -1948,12 +2224,6 @@ render() {
         
         ${showToolbar ? html`
           <div class="toolbar ${this._forceInstallMode ? 'force-mode' : ''}">
-            ${this.cardMode && !cfg.show_header ? html`
-              <div class="header-menu-container" style="position: absolute; right: 8px;">
-                <button class="menu-btn" @click=${this._toggleMenu} title="View logs" style="color: #333; font-size: 24px;">⋮</button>
-                ${this._showMenu ? this._renderMenu() : ""}
-              </div>
-            ` : ""}
 
             ${this.running ? html`
               <label class="btn-select-all" style="pointer-events: none;">
@@ -2034,10 +2304,22 @@ render() {
               <button class="btn-mode-toggle btn-exc"
                 title="Exclude devices from auto install"
                 @click=${this._enterExcludeMode}>EXC</button>
-              <button class="btn-mode-toggle btn-log-mode"
-                title="View latest log"
-                @click=${this._openLogPopup}>LOG</button>
+              <div class="log-menu-wrap">
+                <button class="btn-mode-toggle btn-log-mode"
+                  title="Logs"
+                  @click=${this._toggleMenu}>LOG</button>
+                ${this._showMenu ? this._renderMenu() : ""}
+              </div>
             `}
+
+            ${!hideResults && (this.running || allResults.length > 0) ? html`
+              <button class="btn-mode-toggle btn-results ${this.running ? 'active' : ''}"
+                title="${this.running ? 'Show progress' : 'Show results'}"
+                @click=${() => { this._showResultsPopup = true; }}>
+                <ha-icon icon="mdi:format-list-bulleted"></ha-icon>
+                TASKS
+              </button>
+            ` : ""}
           </div>
         ` : ""}
 
@@ -2063,15 +2345,14 @@ render() {
           <span class="checkbox-col"></span>
           <span class="online-status"></span>
           <span class="name header-label">DEVICES</span>
-          <span class="version"></span>
-          <span class="header-label btn-placeholder">FIRMWARE</span>
+          <span class="version header-label">FIRMWARE</span>
+          <span class="header-label btn-placeholder">STATUS</span>
         </div>
 
         <div class="device-list">
           ${merged.map((d) => this._renderDevice(d))}
         </div>
 
-        ${allResults.length > 0 && !hideResults ? this._renderResults(allResults) : ""}
       </div>
     `;
   }
@@ -2080,7 +2361,8 @@ render() {
     return html`
       <div class="header-menu">
         <button class="menu-item current-log" @click=${this._openLogPopup}>
-          📋 Latest Log
+          <ha-icon icon="mdi:clipboard-text-outline" style="color: #3cc9b8;"></ha-icon>
+          Latest Log
         </button>
         ${this._logBackups.length > 0 ? html`
           <div class="menu-divider"></div>
@@ -2088,7 +2370,8 @@ render() {
           ${this._logBackups.map(backup => html`
             <button class="menu-item"
               @click=${() => this._openBackupLog(backup.filename, backup.display_name)}>
-              📋 ${backup.display_name}
+              <ha-icon icon="mdi:file-document-outline" style="color: #9aa0a6;"></ha-icon>
+              ${backup.display_name}
             </button>
           `)}
         ` : html`
@@ -2156,29 +2439,69 @@ render() {
     `;
   }
 
-  _renderResults(allResults) {
-    const hasUpdateResults = allResults.length > 0;
+  _renderResultsPopup(allResults) {
+    const close = () => { this._showResultsPopup = false; };
     return html`
-      <div class="results">
-        <div class="results-header">
-          <h3>Results</h3>
-          ${!this.running ? html`
-            ${hasUpdateResults ? html`
-              <button class="btn-log" @click=${this._openLogPopup}>📋 View Log</button>
-            ` : ""}
-            <button class="btn-clear" @click=${this._clearResults}>✕ Clear</button>
+      <div class="log-overlay" @click=${(e) => {
+        if (e.target.classList.contains("log-overlay")) close();
+      }}>
+        <div class="log-popup">
+          <div class="log-popup-header">
+            <h2>${this.running ? "Task progress" : "Task results"}</h2>
+            <button class="log-popup-close" @click=${close}>✕</button>
+          </div>
+          <div class="log-popup-content">
+            ${allResults.length === 0 ? html`<div class="r-empty">No results yet.</div>` : html`
+              ${allResults.map((r) => html`
+                <div class="results-row">
+                  ${this._statusIcon(r.status)}
+                  <div class="r-main">
+                    <div class="r-name">${r.name || r.entity_id}</div>
+                    ${r.error ? html`<div class="r-error">${r.error}</div>` : ""}
+                  </div>
+                  <span class="r-status">${r.status}${r.is_force_install ? " (force)" : ""}</span>
+                </div>
+              `)}
+            `}
+          </div>
+          ${!this.running && allResults.length > 0 ? html`
+            <div class="results-actions">
+              <button class="btn-log" @click=${() => { close(); this._openLogPopup(); }}>
+                <ha-icon icon="mdi:clipboard-text-outline"></ha-icon>
+                View Log
+              </button>
+              <button class="btn-clear" @click=${async () => { await this._clearResults(); close(); }}>
+                <ha-icon icon="mdi:delete-outline"></ha-icon>
+                Clear
+              </button>
+            </div>
           ` : ""}
         </div>
-        ${allResults.map((r) => html`
-          <div class="result-row">
-            <span>${this._statusIcon(r.status)}</span>
-            <span class="name">${r.name || r.entity_id}</span>
-            <span>${r.status}${r.is_force_install ? " (force)" : ""}</span>
-            ${r.error ? html`<span style="color:red; font-size:0.85em">— ${r.error}</span>` : ""}
-          </div>
-        `)}
       </div>
     `;
+  }
+
+  _logIconFor(token) {
+    if (token === "\u2705") return ["mdi:check-circle-outline", "#3ecf6e"];
+    if (token === "\u274C") return ["mdi:alert-circle-outline", "#ff6b60"];
+    if (token.startsWith("\u23ED")) return ["mdi:skip-next-circle-outline", "#d08ae8"];
+    if (token === "\u26D4" || token === "\u{1F6AB}") return ["mdi:cancel", "#ffb020"];
+    return null;
+  }
+
+  _renderLogContent(text) {
+    const parts = String(text).split(/(\u2705|\u274C|\u23ED\uFE0F?|\u26D4|\u{1F6AB})/u);
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const icon = this._logIconFor(parts[i]);
+      if (icon) {
+        out.push(html`<ha-icon icon="${icon[0]}" style="color: ${icon[1]};"></ha-icon>`);
+        if (i + 1 < parts.length) parts[i + 1] = parts[i + 1].replace(/^ +/, " ");
+      } else {
+        out.push(parts[i]);
+      }
+    }
+    return out;
   }
 
   _renderLogPopup() {
@@ -2188,11 +2511,14 @@ render() {
       }}>
         <div class="log-popup">
           <div class="log-popup-header">
-            <h2>${this._logTitle}</h2>
+            <h2>
+              <ha-icon icon="mdi:clipboard-text-outline"></ha-icon>
+              ${String(this._logTitle).replace(/^\s*\u{1F4CB}\s*/u, "")}
+            </h2>
             <button class="log-popup-close" @click=${this._closeLogPopup}>✕</button>
           </div>
           <div class="log-popup-content">
-            <pre>${this._logContent || "Loading..."}</pre>
+            <pre>${this._renderLogContent(this._logContent || "Loading...")}</pre>
           </div>
         </div>
       </div>
