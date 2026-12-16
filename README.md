@@ -221,7 +221,7 @@ Once a mode is active, the toolbar switches to a confirm/cancel view:
 
 Only one mode can be active at a time. The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"> button is disabled when no updates are available.
 
-The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks.svg" width="74" height="26" alt="TASKS" align="absmiddle"> button stays on the right side of the toolbar, also while updates are running.
+The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks.svg" width="74" height="26" alt="TASKS" align="absmiddle"> button stays on the right side of the toolbar, also while tasks are running.
 
 ### Device list
 
@@ -613,14 +613,14 @@ The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/
 
 | Icon | Status | Description |
 |------|--------|-------------|
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-success.svg" width="18" height="18" alt="Success" align="absmiddle"> | Success | Update completed successfully |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-failed.svg" width="18" height="18" alt="Failed" align="absmiddle"> | Failed | Update failed (with error details) |
+| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-success.svg" width="18" height="18" alt="Success" align="absmiddle"> | Success | Task completed successfully |
+| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-failed.svg" width="18" height="18" alt="Failed" align="absmiddle"> | Failed | Task failed (with error details) |
 | <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-skipped.svg" width="18" height="18" alt="Skipped" align="absmiddle"> | Skipped | Device was unavailable — skipped |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-cancelled.svg" width="18" height="18" alt="Cancelled" align="absmiddle"> | Cancelled | Update was cancelled by user |
+| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-cancelled.svg" width="18" height="18" alt="Cancelled" align="absmiddle"> | Cancelled | Task was cancelled by user |
 | <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-queued.svg" width="18" height="18" alt="Queued" align="absmiddle"> | Queued | Waiting in queue |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-running.svg" width="18" height="18" alt="Running" align="absmiddle"> | Running | Currently updating |
+| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-running.svg" width="18" height="18" alt="Running" align="absmiddle"> | Running | Currently running |
 
-When no updates are running, the popup has two buttons: **View Log** opens the latest update log, and **Clear** dismisses the results. Close the popup with ✕ or by clicking outside it. In a card the button and popup can be hidden with `hide_results`.
+When no tasks are running, the popup has two buttons: **View Log** opens the latest update log, and **Clear** dismisses the results. Close the popup with ✕ or by clicking outside it. In a card the button and popup can be hidden with `hide_results`.
 
 ### Update log
 
