@@ -1904,6 +1904,9 @@ class ESPHomeUpdatePanel extends LitElement {
         margin-bottom: -3px;
         border-radius: 8px;
         font-weight: 600;
+        min-width: 85px;
+        box-sizing: border-box;
+        text-align: center;
       }
       .addon-running { background: #16301f; color: #3ecf6e; }
       .addon-stopped { background: #3a1a1a; color: #ff6b60; }
