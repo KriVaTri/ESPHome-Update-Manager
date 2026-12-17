@@ -95,6 +95,7 @@ class ESPHomeUpdatePanel extends LitElement {
     this.cardMode = false;
     this.cardConfig = {};
     this._operation = "force_install";
+    this._resultsOperation = "force_install";
     this._showResultsPopup = false;
   }
 
@@ -618,6 +619,7 @@ class ESPHomeUpdatePanel extends LitElement {
           this.results = res.results || [];
           this._phase = res.phase || "idle";
           this._operation = res.operation || "force_install";
+          this._resultsOperation = res.operation || "force_install";
           this._addonName = res.addon_name || null;
           this._restoreUpdatingState();
           this._startStatusPolling();
@@ -626,6 +628,7 @@ class ESPHomeUpdatePanel extends LitElement {
         } else if (!res.running && this.running) {
           this.running = false;
           this.results = res.results || [];
+          this._resultsOperation = res.operation || "force_install";
           this._clearAllUpdatingTimers();
           this._forceInstallingIds = new Map();
           this._cancelling = false;
@@ -648,6 +651,7 @@ class ESPHomeUpdatePanel extends LitElement {
       this.results = res.results || [];
       this._phase = res.phase || "idle";
       this._operation = res.operation || "force_install";
+      this._resultsOperation = res.operation || "force_install";
       this._addonName = res.addon_name || null;
 
       if (this._updatingIds.size > 0) {
@@ -1162,6 +1166,18 @@ class ESPHomeUpdatePanel extends LitElement {
         // never set it, so they correctly show "Updating…".
         return this._isForceInstallRun ? "Compiling and uploading…" : "Updating…";
     }
+  }
+
+  _resultStatusLabel(r) {
+    const op = this.running ? this._operation : this._resultsOperation;
+    let kind;
+    switch (op) {
+      case "clean":   kind = "clean"; break;
+      case "compile": kind = "compile"; break;
+      case "upload":  kind = "upload"; break;
+      default:        kind = r.is_force_install ? "force install" : "update";
+    }
+    return `${kind} · ${r.status}`;
   }
 
   _getAddonStatusDisplay() {
@@ -1966,7 +1982,7 @@ class ESPHomeUpdatePanel extends LitElement {
       .r-main { flex: 1; min-width: 0; }
       .r-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .r-error { color: #ff6b60; font-size: 0.85em; margin-top: 2px; }
-      .r-status { font-size: 0.85em; color: var(--secondary-text-color); }
+      .r-status { font-size: 0.85em; color: var(--secondary-text-color); white-space: nowrap; }
       .r-empty { color: var(--secondary-text-color); padding: 8px 0; }
       .results-actions {
         display: flex;
@@ -2113,6 +2129,24 @@ class ESPHomeUpdatePanel extends LitElement {
         h1 img { height: 32px !important; margin-right: 10px !important; }
       }
       .addon-option input[type="checkbox"]:disabled { opacity: 0.25; }
+      .btn-cancel,
+      .btn-batch-update,
+      .btn-force-install,
+      .btn-exclude-confirm {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .btn-cancel ha-icon,
+      .btn-batch-update ha-icon,
+      .btn-force-install ha-icon,
+      .btn-exclude-confirm ha-icon {
+        --mdc-icon-size: 16px;
+        display: inline-flex;
+      }
+      @media (max-width: 600px) and (pointer: coarse) {
+        .btn-results { margin-right: 2px; }
+      }
     `;
   }
 
@@ -2238,7 +2272,7 @@ render() {
                   this._addLocalResult("Cancel", "failed", "Cancel failed: " + String(e?.message || e));
                 })}>
                 ${this._cancelling ? html`<span class="spinner"></span>` : ""}
-                ${this._cancelling ? "Cancelling…" : "⏹ Cancel"}
+                ${this._cancelling ? "Cancelling…" : html`<ha-icon icon="mdi:stop"></ha-icon> Cancel`}
               </button>
               <span class="toolbar-info">${this._getStatusText()}</span>
 
@@ -2255,7 +2289,7 @@ render() {
                 @click=${() => this._startBatchUpdate().catch(e => {
                   this._addLocalResult("Batch update", "failed", "Batch update failed: " + String(e?.message || e));
                 })}>
-                ▶ Firmware Update (${this.selected.size})
+                <ha-icon icon="mdi:play"></ha-icon> Firmware Update (${this.selected.size})
               </button>
               <button class="btn-cancel-mode btn-icon-only"
                 @click=${this._exitUpdateMode}
@@ -2272,7 +2306,7 @@ render() {
               </label>
               <button class="btn-force-install"
                 @click=${this._startForceInstall}>
-                ▶ Force Install (${this.selected.size})
+                <ha-icon icon="mdi:play"></ha-icon> Force Install (${this.selected.size})
               </button>
               <button class="btn-cancel-mode btn-icon-only"
                 @click=${this._exitForceInstallMode}
@@ -2287,7 +2321,7 @@ render() {
               </label>
               <button class="btn-exclude-confirm"
                 @click=${this._confirmExclude}>
-                ▶ Save Excluded (${this.selected.size})
+                <ha-icon icon="mdi:play"></ha-icon> Save Excluded (${this.selected.size})
               </button>
               <button class="btn-cancel-mode btn-icon-only"
                 @click=${this._exitExcludeMode}
@@ -2462,7 +2496,7 @@ render() {
                     <div class="r-name">${r.name || r.entity_id}</div>
                     ${r.error ? html`<div class="r-error">${r.error}</div>` : ""}
                   </div>
-                  <span class="r-status">${r.status}${r.is_force_install ? " (force)" : ""}</span>
+                  <span class="r-status">${this._resultStatusLabel(r)}</span>
                 </div>
               `)}
             `}
