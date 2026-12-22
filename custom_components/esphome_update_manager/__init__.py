@@ -24,17 +24,13 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.start import async_at_started
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     DOMAIN,
     DEFAULT_MAX_LOG_BACKUPS,
     CONF_DASHBOARD_URL,
-    CONF_DASHBOARD_MODE,
     CONF_DASHBOARD_USERNAME,
     CONF_DASHBOARD_PASSWORD,
-    DASHBOARD_MODE_LOCAL,
-    DASHBOARD_MODE_EXTERNAL,
     STATUS_QUEUED,
     STATUS_RUNNING,
 )
@@ -256,7 +252,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN]["queue"] = queue
 
     # Setup dashboard coordinator based on mode
-    dashboard_mode = entry.data.get(CONF_DASHBOARD_MODE, DASHBOARD_MODE_LOCAL)
     dashboard_url = entry.data.get(CONF_DASHBOARD_URL)
     dashboard_username = entry.data.get(CONF_DASHBOARD_USERNAME)
     dashboard_password = entry.data.get(CONF_DASHBOARD_PASSWORD)
@@ -270,7 +265,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN]["local_dashboard"] = None
         _LOGGER.debug("Local ESPHome dashboard API not available")
 
-    hass.data[DOMAIN]["local_yaml_cache"] = {}
     hass.data[DOMAIN]["project_version_cache"] = {}
     hass.data[DOMAIN]["api_only_online_state"] = {}  # device_id → last known online bool
 
@@ -337,6 +331,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _cleanup_remembered_devices(_hass: HomeAssistant) -> None:
         current_names: set[str] = set()
         for device in _get_esphome_devices(hass):
+            node_name = _get_esphome_node_name(hass, device)
+            if node_name:
+                current_names.add(_normalize_device_name(node_name))
             if device.name:
                 current_names.add(_normalize_device_name(device.name))
             if device.name_by_user:
@@ -380,6 +377,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         dev_reg = dr.async_get(hass)
         current_names: set[str] = set()
         for device in _get_esphome_devices(hass):
+            node_name = _get_esphome_node_name(hass, device)
+            if node_name:
+                current_names.add(_normalize_device_name(node_name))
             if device.name:
                 current_names.add(_normalize_device_name(device.name))
             if device.name_by_user:
@@ -1574,7 +1574,7 @@ async def _check_project_version_update_by_device(hass: HomeAssistant, device_id
     if not coordinator and local_coordinator and local_coordinator.available:
         coordinator = local_coordinator
         mac_suffix = _get_mac_suffix(device)
-        configuration = _get_local_config_filename(original_name, mac_suffix)
+        configuration = _get_local_config_filename(hass, original_name, mac_suffix)
 
     if not coordinator:
         _LOGGER.debug("%s: No dashboard available for project version check", display_name)
@@ -2498,12 +2498,33 @@ def _build_to_version(sw_version_raw: str | None, new_esphome_version: str | Non
     return clean_esphome
 
 
-def _get_local_config_filename(name: str, mac_suffix: str | None = None) -> str:
+def _get_local_config_filename(
+    hass: HomeAssistant, name: str, mac_suffix: str | None = None
+) -> str:
+    """Return the YAML filename for a device on the local dashboard."""
     normalized = _normalize_device_name(name)
+    candidates = [normalized]
     if mac_suffix and normalized.endswith(f"-{mac_suffix}"):
-        result = f"{normalized[:-7]}.yaml"
-        return result
-    return f"{normalized}.yaml"
+        candidates.append(normalized[:-7])
+
+    # Use the real filename as reported by Device Builder
+    manager = hass.data.get("esphome_dashboard_manager")
+    dashboard = manager.async_get() if manager else None
+    records = (dashboard.data or {}) if dashboard else {}
+    for node_name, record in records.items():
+        if _normalize_device_name(node_name) in candidates and record.get("configuration"):
+            return record["configuration"]
+
+    # Fallback: assume the filename equals the node name
+    return f"{candidates[-1]}.yaml"
+
+
+def _local_config_exists(hass: HomeAssistant, filename: str) -> bool:
+    """Return True if Device Builder lists this YAML file."""
+    manager = hass.data.get("esphome_dashboard_manager")
+    dashboard = manager.async_get() if manager else None
+    records = (dashboard.data or {}) if dashboard else {}
+    return any(r.get("configuration") == filename for r in records.values())
 
 
 def _match_device_to_external_dashboard(
@@ -2668,30 +2689,6 @@ def _is_esphome_firmware_entity(
     return entity.original_device_class == "firmware"
 
 
-async def _refresh_local_yaml_cache(
-    hass: HomeAssistant,
-    checks: list[tuple[str, str]],
-) -> None:
-    """Background refresh of local yaml cache, then notify panel."""
-    local_coordinator = hass.data[DOMAIN].get("local_dashboard")
-    if not local_coordinator or not local_coordinator.available:
-        return
-
-    cache = hass.data[DOMAIN].setdefault("local_yaml_cache", {})
-    changed = False
-
-    for device_id, config_filename in checks:
-        try:
-            config = await local_coordinator.async_get_config(config_filename)
-            cache[config_filename] = config is not None and bool(config)
-            changed = True
-        except Exception:
-            cache[config_filename] = False
-
-    if changed:
-        hass.bus.async_fire("esphome_update_manager_devices_updated")
-
-
 def _get_esphome_node_name(hass: HomeAssistant, device: dr.DeviceEntry) -> str | None:
     """Return the ESPHome node name (= YAML filename, = esphome.name in YAML).
 
@@ -2739,7 +2736,6 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
     external_builder_version = _get_external_dashboard_version(hass)
     
     # Check if we're using external dashboard
-    dashboard_mode = hass.data[DOMAIN].get("dashboard_mode", DASHBOARD_MODE_LOCAL)
     external_coordinator: ExternalDashboardCoordinator | None = hass.data[DOMAIN].get("external_dashboard")
     
     # Check if external dashboard is available
@@ -2770,8 +2766,6 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
 
     esphome_update_entities: list[er.RegistryEntry] = []
     devices_with_update_entity: set[str] = set()
-
-    pending_yaml_checks: list[tuple[str, str]] = []
 
     for entity in ent_reg.entities.values():
         if (
@@ -3087,15 +3081,10 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
             local_coordinator = hass.data[DOMAIN].get("local_dashboard")
             if local_coordinator and local_coordinator.available:
                 mac_suffix = _get_mac_suffix(device)
-                config_filename = _get_local_config_filename(original_name, mac_suffix)
-                local_yaml_cache = hass.data[DOMAIN].get("local_yaml_cache", {})
-                if config_filename in local_yaml_cache:
-                    if local_yaml_cache[config_filename]:
-                        builder_version = local_builder_version
-                        is_unavailable = False
-                else:
-                    # Cache miss - schedule background check
-                    pending_yaml_checks.append((device.id, config_filename))
+                config_filename = _get_local_config_filename(hass, original_name, mac_suffix)
+                if _local_config_exists(hass, config_filename):
+                    builder_version = local_builder_version
+                    is_unavailable = False
 
         # Fallback: remembered as external even without coordinator
         if not is_external_device:
@@ -3164,7 +3153,10 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
         # Also add original name to prevent cleanup of renamed devices
         if device.name:
             current_esphome_device_names.add(_normalize_device_name(device.name))
-    
+        node_name = _get_esphome_node_name(hass, device)
+        if node_name:
+            current_esphome_device_names.add(_normalize_device_name(node_name))
+            
     # Remove remembered devices that no longer exist in HA
     remembered_to_remove = [
         name for name in remembered_external_devices
@@ -3257,9 +3249,6 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
             hass.bus.async_fire("esphome_update_manager_devices_updated")
 
     devices.sort(key=lambda d: (d["name"] or "").lower())
-    # Trigger background yaml cache refresh for cache misses
-    if pending_yaml_checks:
-        hass.async_create_task(_refresh_local_yaml_cache(hass, pending_yaml_checks))
     return devices
 
 async def _check_api_only_device_transitions(hass: HomeAssistant) -> None:
@@ -3546,7 +3535,7 @@ async def _get_yaml_project_version(hass: HomeAssistant, device: dict) -> str | 
     if not coordinator and local_coordinator and local_coordinator.available:
         coordinator = local_coordinator
         mac_suffix = _get_mac_suffix(device_entry)
-        configuration = _get_local_config_filename(original_name, mac_suffix)
+        configuration = _get_local_config_filename(hass, original_name, mac_suffix)
 
     if not coordinator:
         return None
