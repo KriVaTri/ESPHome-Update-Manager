@@ -93,8 +93,7 @@ class ExternalDashboardCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _trigger_auto_update_check(self) -> None:
         """Trigger auto-update check when dashboard comes online."""
-        from .const import DOMAIN
-        
+
         # Wait a moment for devices to be refreshed
         await asyncio.sleep(3)
         
