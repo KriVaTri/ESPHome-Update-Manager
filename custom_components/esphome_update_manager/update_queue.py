@@ -469,7 +469,6 @@ class UpdateQueue:
     async def _force_install_device(self, item: DeviceUpdateResult) -> None:
         """Force install a device via ESPHome dashboard (compile + OTA upload)."""
         from homeassistant.helpers import device_registry as dr
-        from . import _normalize_device_name
 
         local_coordinator = self.hass.data[DOMAIN].get("local_dashboard")
         external_coordinator = self.hass.data[DOMAIN].get("external_dashboard")
@@ -524,7 +523,7 @@ class UpdateQueue:
             coordinator = local_coordinator
             from . import _get_mac_suffix, _get_local_config_filename
             mac_suffix = _get_mac_suffix(device)
-            configuration = _get_local_config_filename(original_name, mac_suffix)
+            configuration = _get_local_config_filename(self.hass, original_name, mac_suffix)
             _LOGGER.debug("%s: Using local dashboard, config=%s", display_name, configuration)
 
         if not coordinator:
@@ -705,7 +704,6 @@ class UpdateQueue:
     async def _update_external_device(self, item: DeviceUpdateResult) -> None:
         """Update a device via the external ESPHome dashboard."""
         from .dashboard import ExternalDashboardCoordinator
-        from . import _normalize_device_name
 
         coordinator: ExternalDashboardCoordinator | None = self.hass.data[DOMAIN].get("external_dashboard")
 
