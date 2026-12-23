@@ -1969,6 +1969,8 @@ class ESPHomeUpdatePanel extends LitElement {
       .btn-results ha-icon { --mdc-icon-size: 16px; display: inline-flex; }
       .btn-results.active { background: #14283d; color: #4db5ff; }
       .btn-results.active ha-icon { animation: pulse 1.4s ease-in-out infinite; }
+      .btn-results.ok { background: #10301f; color: #3ecf6e; }
+      .btn-results.nok { background: #3a1a1a; color: #ff6b60; }
       @keyframes pulse { 50% { opacity: 0.35; } }
       .spin-icon { animation: spin 1s linear infinite; }
       .results-row {
@@ -2350,7 +2352,7 @@ render() {
             `}
 
             ${!hideResults && (this.running || allResults.length > 0) ? html`
-              <button class="btn-mode-toggle btn-results ${this.running ? 'active' : ''}"
+              <button class="btn-mode-toggle btn-results ${this.running ? 'active' : allResults.every((r) => r.status === "success") ? 'ok' : 'nok'}"
                 title="${this.running ? 'Show progress' : 'Show results'}"
                 @click=${() => { this._showResultsPopup = true; }}>
                 <ha-icon icon="mdi:format-list-bulleted"></ha-icon>
