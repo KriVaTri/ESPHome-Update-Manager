@@ -8,7 +8,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 
 ## Overview Panel
 
-<img width="![Uploading overview.png…]()" height="405" alt="overview" src="https://github.com/user-attachments/assets/740d459a-0515-4207-8599-f60215b6ee16" />
+<img height="405" alt="overview" src="https://github.com/user-attachments/assets/740d459a-0515-4207-8599-f60215b6ee16" />
 
 ## Table of Contents
 
@@ -96,7 +96,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 >
 > 1. **`status` binary_sensor** *(recommended)* — instant and reliable detection of online/offline transitions.
 > 2. **ESPHome integration fallback** — if no status sensor is configured, the integration falls back to the ESPHome native API connection state, but is **significantly slower and less reliable**: it can take up to several minutes before a disconnected device is detected as offline, due to the keepalive timeout of the ESPHome API.
-> 3. **Unknown** <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"> — shown when neither source can determine the status.
+> 3. **Unknown** <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"></picture> — shown when neither source can determine the status.
 >
 > For best results, always add the `status` binary_sensor to your devices.
 
@@ -203,25 +203,25 @@ The toolbar above the device list contains four **MODE** buttons and a **TASKS**
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description |
 |--------|-------------|
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="51" height="32" alt="UPD"> | Enter Firmware Update mode — select devices to update |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="51" height="32" alt="FRC"> | Enter Force Install mode — select devices to recompile and reinstall |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="51" height="32" alt="EXC"> | Enter Exclude mode — select devices to exclude from auto-update |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-log.svg" width="52" height="32" alt="LOG"> | Open the log menu — choose the latest update log or a previous one |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks.svg" width="91" height="32" alt="TASKS"><br><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-running.svg" width="91" height="32" alt="TASKS (running)"> | Open the Tasks popup with the progress of the running updates, or the results of the last run. The button is grey normally, and turns blue with a pulsing icon only while tasks are running. This button is only shown while tasks are running or when there are results. |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="51" height="32" alt="UPD"></picture> | Enter Firmware Update mode — select devices to update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="51" height="32" alt="FRC"></picture> | Enter Force Install mode — select devices to recompile and reinstall |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="51" height="32" alt="EXC"></picture> | Enter Exclude mode — select devices to exclude from auto-update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-log.svg" width="52" height="32" alt="LOG"></picture> | Open the log menu — choose the latest update log or a previous one |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-running.svg" width="91" height="32" alt="TASKS (running)"></picture><br><picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-success.svg" width="91" height="32" alt="TASKS (success)" /></picture><br><picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-failed.svg" width="91" height="32" alt="TASKS (failed)" /></picture> | Open the Tasks popup with the progress of the running updates, or the results of the last run. The button is blue with a pulsing icon while tasks are running. Afterwards it turns green when all tasks succeeded, or red when any task failed, was skipped or was cancelled. This button is only shown while tasks are running or when there are results. |
 
 Once a mode is active, the toolbar switches to a confirm/cancel view:
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | State | Description |
 |--------|-------|-------------|
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" width="185" height="32" alt="Firmware Update (n)"> | Update mode | Starts the update queue for the selected devices. Click with 0 selected to exit the mode. |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" width="175" height="32" alt="Force Install (n)"> | Force Install mode | Starts force install for the selected devices, or saves the pending list when only offline devices are selected. Click with 0 selected to exit the mode. |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" width="175" height="32" alt="Save Excluded (n)"> | Exclude mode | Saves the current selection as excluded devices. Saving with 0 selected clears the exclude list. |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" width="45" height="32" alt="Exit mode"> | Any mode active | Exits the current mode without applying changes |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" width="94" height="32" alt="Cancel"> | Updates running | Cancels the running update queue |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" width="185" height="32" alt="Firmware Update (n)"></picture> | Update mode | Starts the update queue for the selected devices. Click with 0 selected to exit the mode. |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" width="175" height="32" alt="Force Install (n)"></picture> | Force Install mode | Starts force install for the selected devices, or saves the pending list when only offline devices are selected. Click with 0 selected to exit the mode. |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" width="175" height="32" alt="Save Excluded (n)"></picture> | Exclude mode | Saves the current selection as excluded devices. Saving with 0 selected clears the exclude list. |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" width="45" height="32" alt="Exit mode"></picture> | Any mode active | Exits the current mode without applying changes |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" width="94" height="32" alt="Cancel"></picture> | Updates running | Cancels the running update queue |
 
-Only one mode can be active at a time. The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"> button is disabled when no updates are available.
+Only one mode can be active at a time. The <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"></picture> button is disabled when no updates are available.
 
-The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks.svg" width="74" height="26" alt="TASKS" align="absmiddle"> button stays on the right side of the toolbar, also while tasks are running.
+The <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-running.svg" width="74" height="26" alt="TASKS" align="absmiddle"></picture> button stays on the right side of the toolbar, also while tasks are running.
 
 ### Device list
 
@@ -230,7 +230,7 @@ The panel shows all ESPHome devices with:
 | Column | Description |
 |--------|-------------|
 | Checkbox | Select devices for batch update |
-| Network icon | <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-online.svg" width="16" height="16" alt="Online" align="absmiddle"> online, <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-offline.svg" width="16" height="16" alt="Offline" align="absmiddle"> offline or <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"> unknown |
+| Network icon | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-online.svg" width="16" height="16" alt="Online" align="absmiddle"></picture> online, <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-offline.svg" width="16" height="16" alt="Offline" align="absmiddle"></picture> offline or <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"></picture> unknown |
 | **DEVICES** | Device name (with `(ext)` suffix in mixed setups for external devices) |
 | **FIRMWARE** | Current version → available version `or` current version only if up-to-date |
 | **STATUS** | Action button (see below) |
@@ -239,29 +239,29 @@ The panel shows all ESPHome devices with:
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Meaning |
 |--------|---------|
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="110" height="32" alt="Update"> | Firmware update ready to install — click to start |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-install.svg" width="110" height="32" alt="Install"> | Project version bump ready to install — click to start |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="121" height="32" alt="Up to date"> | Device is on the latest firmware |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="110" height="32" alt="Excluded"> | Device is excluded from auto-update and has an update available — manage via the <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"> button |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-skipped.svg" width="110" height="32" alt="Skipped"> | Update was skipped via Home Assistant — clear skip in HA to update |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enable.svg" width="110" height="32" alt="Enable"> | Firmware entity is disabled — click to enable |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enabling.svg" width="124" height="32" alt="Enabling…"> | Entity is being enabled, waiting for HA to pick it up |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-updating.svg" width="125" height="32" alt="Updating…"> | Update is in progress |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-installing.svg" width="126" height="32" alt="Installing…"> | Force install is in progress |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-compiling.svg" width="133" height="32" alt="Compiling…"> | Compiling only is in progress |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-uploading.svg" width="133" height="32" alt="Uploading…"> | Uploading only is in progress |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"> | Device is queued for force install — will start automatically when device comes online |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-offline.svg" width="110" height="32" alt="Offline"> | Device is not reachable |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-unavailable.svg" width="111" height="32" alt="Unavailable"> | Firmware entity is unavailable (or external dashboard offline) |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="110" height="32" alt="Update"></picture> | Firmware update ready to install — click to start |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-install.svg" width="110" height="32" alt="Install"></picture> | Project version bump ready to install — click to start |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="121" height="32" alt="Up to date"></picture> | Device is on the latest firmware |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="110" height="32" alt="Excluded"></picture> | Device is excluded from auto-update and has an update available — manage via the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> button |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-skipped.svg" width="110" height="32" alt="Skipped"></picture> | Update was skipped via Home Assistant — clear skip in HA to update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enable.svg" width="110" height="32" alt="Enable"></picture> | Firmware entity is disabled — click to enable |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enabling.svg" width="124" height="32" alt="Enabling…"></picture> | Entity is being enabled, waiting for HA to pick it up |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-updating.svg" width="125" height="32" alt="Updating…"></picture> | Update is in progress |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-installing.svg" width="126" height="32" alt="Installing…"></picture> | Force install is in progress |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-compiling.svg" width="133" height="32" alt="Compiling…"></picture> | Compiling only is in progress |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-uploading.svg" width="133" height="32" alt="Uploading…"></picture> | Uploading only is in progress |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"></picture> | Device is queued for force install — will start automatically when device comes online |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-offline.svg" width="110" height="32" alt="Offline"></picture> | Device is not reachable |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-unavailable.svg" width="111" height="32" alt="Unavailable"></picture> | Firmware entity is unavailable (or external dashboard offline) |
 
 ### Batch updates
 
-1. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"> in the toolbar to enter Firmware Update mode
+1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"></picture> in the toolbar to enter Firmware Update mode
 2. Select devices using the checkboxes (or the select-all checkbox in the toolbar)
-3. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" height="26" width="150" alt="Firmware Update (n)" align="absmiddle">
+3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" height="26" width="150" alt="Firmware Update (n)" align="absmiddle"></picture>
 4. Devices are updated sequentially
 5. Follow the progress in the **TASKS** popup
-6. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"> to stop the queue at any time
+6. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"></picture> to stop the queue at any time
 
 ### Force Install
 
@@ -275,13 +275,13 @@ Force Install recompiles the firmware via the ESPHome dashboard and uploads it v
 
 #### Via frontend
 
-1. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"> in the toolbar — the panel switches to Force Install mode and **all** devices become selectable, including offline and unavailable ones
+1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> in the toolbar — the panel switches to Force Install mode and **all** devices become selectable, including offline and unavailable ones
 2. Select one or more devices using the checkboxes (or click the **Select all** checkbox in the toolbar)
-3. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"> to start
+3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to start
 4. **Online devices** are recompiled and uploaded immediately, sequentially
 5. **Offline devices** are added to the **Pending** list and will be force installed automatically as soon as they come online (see [Pending force install for offline devices](#pending-force-install-for-offline-devices))
 6. Progress and results are shown in real-time in the TASKS popup, just like a regular update
-7. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" height="26" width="37" alt="Exit mode" align="absmiddle"> to exit Force Install mode without starting
+7. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" height="26" width="37" alt="Exit mode" align="absmiddle"></picture> to exit Force Install mode without starting
 
 > Force Install always recompiles the firmware, even if nothing has changed.
 
@@ -291,8 +291,8 @@ Devices that are offline (e.g., deep sleep devices) when you trigger a Force Ins
 
 **How it works:**
 
-1. Select one or more offline devices in Force Install mode (or pass them to the `esphome_update_manager.force_install` service) and confirm (Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle">)
-2. Each offline device is shown with the <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"> label in the panel. To remove a device from the pending list, enter <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"> mode again — pending devices appear pre-selected — uncheck them and click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"> to confirm.
+1. Select one or more offline devices in Force Install mode (or pass them to the `esphome_update_manager.force_install` service) and confirm (Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture>)
+2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode again — pending devices appear pre-selected — uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
 3. When a pending device comes online (status sensor goes `on` or ESPHome native API reconnects), the integration waits a short debounce window of ~15 seconds so multiple devices waking up at the same time can be batched
 4. Once ready, the force install starts automatically for all online pending devices in a single batch
 5. After the force install completes, the device is removed from the pending list — regardless of success or failure
@@ -358,7 +358,7 @@ In the Auto install bar you can choose **what** the integration should install a
 | **Project only** | Only project version bumps from the YAML are installed automatically. Firmware updates are still detected and shown, but require a manual click on **Update**. |
 | **Firmware + Project** | Both firmware updates and project bumps are installed automatically. |
 
-> **Note:** Detection of project bumps always runs, regardless of the scope. The scope only controls whether the integration **acts** on it automatically. Devices excluded via <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"> are never installed automatically, but their pending bump is still visible.
+> **Note:** Detection of project bumps always runs, regardless of the scope. The scope only controls whether the integration **acts** on it automatically. Devices excluded via <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> are never installed automatically, but their pending bump is still visible.
 
 **This check runs in the following situations:**
 
@@ -401,10 +401,10 @@ Sometimes you want certain devices to **not** be installed automatically — for
 
 **How it works:**
 
-1. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"> in the toolbar — the panel switches to Exclude mode and every device becomes selectable
+1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> in the toolbar — the panel switches to Exclude mode and every device becomes selectable
 2. Devices that are already excluded appear **pre-selected**
 3. Check the devices you want to exclude (or uncheck devices you no longer want to exclude)
-4. Click <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"> to apply
+4. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"></picture> to apply
 
 **Effects of excluding a device:**
 - The device is shown with a purple **Excluded** button instead of the usual **Update** or **Install** button when something is available
@@ -413,17 +413,17 @@ Sometimes you want certain devices to **not** be installed automatically — for
 - The pending project bump is still detected and visible in the panel (with the new version shown), so you can decide to install it manually
 - **Force Install** still works — exclude only applies to automatic installs, not to manual or service-triggered force installs
 
-**Up-to-date excluded devices** show the regular <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="98" height="26" alt="Up to date" align="absmiddle"> button — the <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="89" height="26" alt="Excluded" align="absmiddle"> indication is only visible when an update or project bump is available, since that is when the exclusion actually has an effect.
+**Up-to-date excluded devices** show the regular <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="98" height="26" alt="Up to date" align="absmiddle"></picture> button — the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="89" height="26" alt="Excluded" align="absmiddle"></picture> indication is only visible when an update or project bump is available, since that is when the exclusion actually has an effect.
 
-When you remove devices from the exclude list and confirm with <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"> , the integration immediately re-evaluates auto install for the newly un-excluded devices — both firmware updates and project bumps are queued if applicable (and the scope allows it).
+When you remove devices from the exclude list and confirm with <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"></picture> , the integration immediately re-evaluates auto install for the newly un-excluded devices — both firmware updates and project bumps are queued if applicable (and the scope allows it).
 
 ### Auto install
 
 The Auto install bar contains:
 
-<img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/auto-install-enabled.svg?v=2" width="560" height="40" alt="Auto install bar, enabled">
+<picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/auto-install-enabled.svg?v=2" width="560" height="40" alt="Auto install bar, enabled"></picture>
 
-<img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/auto-install-disabled.svg" width="560" height="40" alt="Auto install bar, disabled">
+<picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/auto-install-disabled.svg" width="560" height="40" alt="Auto install bar, disabled"></picture>
 
 - **Checkbox** — enables or disables automatic installation
 - **Scope dropdown** — controls what is installed automatically: `Firmware only`, `Project only`, or `Firmware + Project` (see [Project version auto-install](#project-version-auto-install))
@@ -597,9 +597,9 @@ sequence:
 
 If the **VS Code Server** (Studio Code Server) add-on is installed, a checkbox appears:
 
-<img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/vscode-running.svg?v=2" width="560" height="40" alt="Studio Code Server option, running">
+<picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/vscode-running.svg?v=2" width="560" height="40" alt="Studio Code Server option, running"></picture>
 
-<img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/vscode-stopped.svg?v=2" width="560" height="40" alt="Studio Code Server option, stopped">
+<picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/vscode-stopped.svg?v=2" width="560" height="40" alt="Studio Code Server option, stopped"></picture>
 
 - When checked, the add-on is automatically stopped before updates/force installs begin and restarted after all updates/force installs complete
 - The add-on is always restarted, even if updates are cancelled or fail
@@ -609,16 +609,16 @@ If the **VS Code Server** (Studio Code Server) add-on is installed, a checkbox a
 
 ### Tasks
 
-The <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks.svg" width="74" height="26" alt="TASKS" align="absmiddle"> button on the right side of the toolbar opens a popup with one row per device. While tasks are running it shows live progress, and the button is blue with a pulsing icon. Afterwards it shows the results of the last run.
+The <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-running.svg" width="74" height="26" alt="TASKS" align="absmiddle"></picture> button on the right side of the toolbar opens a popup with one row per device. While tasks are running it shows live progress, and the button is blue with a pulsing icon. Afterwards it shows the results of the last run.
 
 | Icon | Status | Description |
 |------|--------|-------------|
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-success.svg" width="18" height="18" alt="Success" align="absmiddle"> | Success | Task completed successfully |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-failed.svg" width="18" height="18" alt="Failed" align="absmiddle"> | Failed | Task failed (with error details) |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-skipped.svg" width="18" height="18" alt="Skipped" align="absmiddle"> | Skipped | Device was unavailable — skipped |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-cancelled.svg" width="18" height="18" alt="Cancelled" align="absmiddle"> | Cancelled | Task was cancelled by user |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-queued.svg" width="18" height="18" alt="Queued" align="absmiddle"> | Queued | Waiting in queue |
-| <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-running.svg" width="18" height="18" alt="Running" align="absmiddle"> | Running | Currently running |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-success.svg" width="18" height="18" alt="Success" align="absmiddle"></picture> | Success | Task completed successfully |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-failed.svg" width="18" height="18" alt="Failed" align="absmiddle"></picture> | Failed | Task failed (with error details) |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-skipped.svg" width="18" height="18" alt="Skipped" align="absmiddle"></picture> | Skipped | Device was unavailable — skipped |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-cancelled.svg" width="18" height="18" alt="Cancelled" align="absmiddle"></picture> | Cancelled | Task was cancelled by user |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-queued.svg" width="18" height="18" alt="Queued" align="absmiddle"></picture> | Queued | Waiting in queue |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-running.svg" width="18" height="18" alt="Running" align="absmiddle"></picture> | Running | Currently running |
 
 When no tasks are running, the popup has two buttons: **View Log** opens the latest update log, and **Clear** dismisses the results. Close the popup with ✕ or by clicking outside it. In a card the button and popup can be hidden with `hide_results`.
 
@@ -855,7 +855,7 @@ The integration handles various failure scenarios gracefully:
 ### Failed update
 - The device failed during a previous auto-update
 - Auto-update will skip this device until you manually update it successfully
-- Click the <img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="89" height="26" alt="Update" align="absmiddle">  button to manually update the device or select multiple failed devices to update in sequence
+- Click the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="89" height="26" alt="Update" align="absmiddle"></picture>  button to manually update the device or select multiple failed devices to update in sequence
 - After a successful update, the red indication is removed and auto-update resumes for this device
 
 ## Troubleshooting
