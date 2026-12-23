@@ -8,7 +8,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 
 ## Overview Panel
 
-<img height="405" alt="overview" src="https://github.com/user-attachments/assets/740d459a-0515-4207-8599-f60215b6ee16" />
+<img height="405" alt="overview" src="https://github.com/user-attachments/assets/4a6bb69c-dbeb-45b8-a0e7-ec5c1f326ccf" />
 
 ## Table of Contents
 
