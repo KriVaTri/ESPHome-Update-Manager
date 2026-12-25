@@ -653,6 +653,8 @@ class ESPHomeUpdatePanel extends LitElement {
       this._operation = res.operation || "force_install";
       this._resultsOperation = res.operation || "force_install";
       this._addonName = res.addon_name || null;
+      // Pick up devices that were added to the queue while it was running
+      if (this.running) this._restoreUpdatingState();
 
       if (this._updatingIds.size > 0) {
         const activeIds = new Set(
@@ -665,8 +667,10 @@ class ESPHomeUpdatePanel extends LitElement {
             if (info.timeoutId) clearTimeout(info.timeoutId);
             this._updatingIds.delete(entityId);
           } else {
-            const result = this.results.find((r) => r.entity_id === entityId);
-            if (result?.status === "running" && !info.isRunning) {
+            const isRunning = this.results.some(
+              (r) => r.entity_id === entityId && r.status === "running"
+            );
+            if (isRunning && !info.isRunning) {
               if (info.timeoutId) clearTimeout(info.timeoutId);
               const timeoutId = setTimeout(() => this._expireUpdating(entityId), UPDATING_TIMEOUT_MS);
               this._updatingIds.set(entityId, { startedAt: Date.now(), timeoutId, isRunning: true });
@@ -780,9 +784,11 @@ class ESPHomeUpdatePanel extends LitElement {
           device_id: device.device_id || null,
         };
       }
-      const timeoutId = setTimeout(() => this._expireUpdating(entityId), UPDATING_TIMEOUT_MS);
+      // A queued device gets its timeout only once it actually starts
+      const queued = this.running;
+      const timeoutId = queued ? null : setTimeout(() => this._expireUpdating(entityId), UPDATING_TIMEOUT_MS);
       this._updatingIds = new Map(this._updatingIds);
-      this._updatingIds.set(entityId, { startedAt: Date.now(), timeoutId });
+      this._updatingIds.set(entityId, { startedAt: queued ? null : Date.now(), timeoutId, isRunning: false });
       this._operation = "force_install";
       this.requestUpdate();
       await this.hass.callWS({
@@ -816,7 +822,8 @@ class ESPHomeUpdatePanel extends LitElement {
     this._forceInstallingIds.set(d.entity_id, { startedAt: null, timeoutId: null, isRunning: false });
     // A project-bump install runs through the force-install flow, so mark intent
     // before the await for correct status text and no flicker.
-    this._isForceInstallRun = true;
+    const wasRunning = this.running;
+    if (!wasRunning) this._isForceInstallRun = true;
     this._operation = "force_install";
     this.requestUpdate();
     try {
@@ -830,7 +837,7 @@ class ESPHomeUpdatePanel extends LitElement {
       this._startStatusPolling();
     } catch (e) {
       // Roll back so a failed start doesn't leave the flag/bar stuck.
-      this._isForceInstallRun = false;
+      if (!wasRunning) this._isForceInstallRun = false;
       this._forceInstallingIds.delete(d.entity_id);
       this._forceInstallingIds = new Map(this._forceInstallingIds);
       throw e;
@@ -1200,6 +1207,10 @@ class ESPHomeUpdatePanel extends LitElement {
       else if (this._operation === "upload") label = "Uploading…";
       return { label, cls: "btn-updating", disabled: true, action: null, spinner: true };
     }
+    // No adding during clean/compile/upload, cancelling or the add-on restart
+    const busy = this.running && (
+      this._operation !== "force_install" || this._cancelling || this._phase === "starting_addon"
+    );
     if (d.pending_force_install) return { label: "Pending", cls: "btn-offline", disabled: true, action: null, spinner: false };
     const isUpdating = this._isUpdatingPending(d.entity_id) || d.in_progress;
     if (isUpdating) return { label: "Updating…", cls: "btn-updating", disabled: true, action: null, spinner: true };
@@ -1208,9 +1219,9 @@ class ESPHomeUpdatePanel extends LitElement {
     if (d.firmware_disabled) return { label: "Enable", cls: "btn-enable", disabled: false, action: "enable", spinner: false };
     if (d.firmware_unavailable) return { label: "Unavailable", cls: "btn-unavailable", disabled: true, action: null, spinner: false };
     if (d.project_bump_pending && d.excluded) return { label: "Excluded", cls: "btn-excluded", disabled: true, action: null, spinner: false };
-    if (d.project_bump_pending) return { label: "Install", cls: "btn-update", disabled: false, action: "install", spinner: false };
+    if (d.project_bump_pending) return { label: "Install", cls: "btn-update", disabled: busy, action: "install", spinner: false };
     if (d.update_available && d.excluded) return { label: "Excluded", cls: "btn-excluded", disabled: true, action: null, spinner: false };
-    if (d.update_available) return { label: "Update", cls: "btn-update", disabled: false, action: "update", spinner: false };
+    if (d.update_available) return { label: "Update", cls: "btn-update", disabled: busy, action: "update", spinner: false };
     if (d.skipped) return { label: "Skipped", cls: "btn-skipped", disabled: true, action: null, spinner: false };
     return { label: "Up to date", cls: "btn-uptodate", disabled: true, action: null, spinner: false };
   }
@@ -1561,6 +1572,7 @@ class ESPHomeUpdatePanel extends LitElement {
         box-sizing: border-box;
       }
       button:disabled { cursor: default; }
+      .btn-update:disabled { opacity: 0.45; }
       .device-row > button {
         min-width: 110px;
         justify-content: center;
