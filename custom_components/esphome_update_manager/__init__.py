@@ -2987,7 +2987,11 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
                 ha_says_update = state.state == "on"
             
             # Check if update was skipped (HA says no update, but newer version exists)
-            is_skipped = not ha_says_update and actually_newer and not is_external_device
+            # Only "skipped" when HA really has a skipped version stored
+            is_skipped = (
+                not ha_says_update and actually_newer and not is_external_device
+                and state.attributes.get("skipped_version") is not None
+            )
 
             devices.append({
                 "entity_id": entity_id,
@@ -3612,12 +3616,19 @@ async def ws_start_updates(hass, connection, msg):
                 info["to"] = _build_to_version(sw_raw, latest, new_project_version)
 
     try:
-        queue.start(
-            msg["entity_ids"],
-            stop_addon_slug=stop_addon_slug,
-            version_info=version_info,
-            force_install_devices=force_install_devices,
-        )
+        if queue.is_running:
+            queue.append(
+                msg["entity_ids"],
+                version_info=version_info,
+                force_install_devices=force_install_devices,
+            )
+        else:
+            queue.start(
+                msg["entity_ids"],
+                stop_addon_slug=stop_addon_slug,
+                version_info=version_info,
+                force_install_devices=force_install_devices,
+            )
         connection.send_result(msg["id"], {"started": True})
     except RuntimeError as err:
         _LOGGER.warning("WebSocket: start updates failed - %s", err)
