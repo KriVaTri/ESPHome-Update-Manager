@@ -67,6 +67,7 @@ class UpdateQueue:
         self._queue: list[DeviceUpdateResult] = []
         self._running = False
         self._cancelled = False
+        self._accepting = False
         self._current_index = 0
         self._task: asyncio.Task | None = None
         self._stop_addon_slug: str | None = None
@@ -140,15 +141,30 @@ class UpdateQueue:
         if version_info is None:
             version_info = {}
 
+        _LOGGER.debug("Starting %s queue with entities: %s", operation, entity_ids)
+        self._queue = self._build_items(entity_ids, version_info, force_install_devices)
+        self._running = True
+        self._accepting = True
+        self._cancelled = False
+        self._current_index = 0
+        self._stop_addon_slug = stop_addon_slug
+        self._addon_was_running = False
+        self._phase = PHASE_IDLE
+        self._addon_name = None
+        self._operation = operation
+        self._task = self.hass.async_create_background_task(
+            self._run(), "esphome_update_manager_queue"
+        )
+
+    def _build_items(
+        self,
+        entity_ids: list[str],
+        version_info: dict | None,
+        force_install_devices: list[dict] | None,
+    ) -> list[DeviceUpdateResult]:
+        """Create queue items for normal updates or force installs."""
         if force_install_devices is not None:
-            # Force install mode - build queue from device list
-            _LOGGER.debug(
-                "Starting %s queue with %d devices: %s",
-                operation,
-                len(force_install_devices),
-                [d["name"] for d in force_install_devices],
-            )
-            self._queue = [
+            return [
                 DeviceUpdateResult(
                     entity_id=d["entity_id"],
                     is_force_install=True,
@@ -159,32 +175,47 @@ class UpdateQueue:
                 )
                 for d in force_install_devices
             ]
-        else:
-            _LOGGER.debug(
-                "Starting update queue with %d entities: %s", len(entity_ids), entity_ids
+        version_info = version_info or {}
+        return [
+            DeviceUpdateResult(
+                eid,
+                from_version=version_info.get(eid, {}).get("from"),
+                to_version=version_info.get(eid, {}).get("to"),
+                is_force_install=False,
+                name=version_info.get(eid, {}).get("name"),
+                device_id=version_info.get(eid, {}).get("device_id"),
             )
-            self._queue = [
-                DeviceUpdateResult(
-                    eid,
-                    from_version=version_info.get(eid, {}).get("from"),
-                    to_version=version_info.get(eid, {}).get("to"),
-                    is_force_install=False,
-                    name=version_info.get(eid, {}).get("name"),
-                    device_id=version_info.get(eid, {}).get("device_id"),
-                )
-                for eid in entity_ids
-            ]
+            for eid in entity_ids
+        ]
 
-        self._running = True
-        self._cancelled = False
-        self._current_index = 0
-        self._stop_addon_slug = stop_addon_slug
-        self._addon_was_running = False
-        self._phase = PHASE_IDLE
-        self._addon_name = None
-        self._operation = operation
-        self._task = self.hass.async_create_background_task(
-            self._run(), "esphome_update_manager_queue"
+    def append(
+        self,
+        entity_ids: list[str],
+        version_info: dict | None = None,
+        force_install_devices: list[dict] | None = None,
+    ) -> None:
+        """Add devices to the end of a running update queue."""
+        if not self._accepting or self._cancelled:
+            raise RuntimeError("Update queue is finishing, try again in a moment")
+        if self.operation != "force_install":
+            raise RuntimeError(f"Cannot add updates while a {self.operation} task is running")
+
+        active = {
+            r.device_id or r.entity_id
+            for r in self._queue
+            if r.status in (STATUS_QUEUED, STATUS_RUNNING)
+        }
+        for item in self._build_items(entity_ids, version_info, force_install_devices):
+            key = item.device_id or item.entity_id
+            if key in active:
+                continue
+            active.add(key)
+            self._queue.append(item)
+            _LOGGER.debug("Added %s to the running queue", item.entity_id)
+
+        self.hass.bus.async_fire(
+            "esphome_update_manager_progress",
+            {"results": self.results, "summary": self.summary, "operation": self.operation},
         )
 
     def cancel(self) -> None:
@@ -334,7 +365,10 @@ class UpdateQueue:
                     item.status = STATUS_CANCELLED
                     item.error = "Cancelled by user"
                     item.finished_at = datetime.now()
+
         finally:
+            # The loop is done: items added from here on would never run
+            self._accepting = False
             try:
                 await self._restart_addon()
             except Exception as err:
