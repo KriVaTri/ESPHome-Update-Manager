@@ -69,6 +69,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 - **Tasks popup** — Follow the progress of running updates, and review the results afterwards, in a popup opened with the **TASKS** button
 - **Modern look** — Dark tinted buttons with network icons for the online state, plus a light variant for light themes
 - **Resilient queue** — If a device fails, the queue continues with the next device
+- **Add while running** — Add more devices to a running update queue with their **Update** or **Install** button
 - **Cancel anytime** — Cancel running updates at any time; remaining devices are marked as cancelled
 - **Granular build services** — Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
 
@@ -262,6 +263,8 @@ The panel shows all ESPHome devices with:
 4. Devices are updated sequentially
 5. Follow the progress in the **TASKS** popup
 6. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"></picture> to stop the queue at any time
+
+While updates are running, you can still click **Update** or **Install** on another device. It is added to the end of the queue. This is not possible while a clean, compile or upload task is running.
 
 ### Force Install
 
