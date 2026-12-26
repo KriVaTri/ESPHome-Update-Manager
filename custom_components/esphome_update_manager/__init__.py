@@ -450,6 +450,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     hass.data[DOMAIN]["unsub_device_registry"] = unsub_device_registry
 
+    async def _refresh_local_dashboard() -> None:
+        """Refresh local dashboard data, then notify the frontend."""
+        local_coordinator = hass.data[DOMAIN].get("local_dashboard")
+        if local_coordinator:
+            try:
+                await local_coordinator.async_request_refresh()
+            except Exception as err:
+                _LOGGER.debug("Periodic local dashboard refresh failed: %s", err)
+        hass.bus.async_fire("esphome_update_manager_devices_updated")
+
     @callback
     def _periodic_device_refresh(_now) -> None:
         """Periodic tasks:
@@ -462,7 +472,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device removed and re-added) gets picked up without requiring a HA
         restart or integration reload.
         """
-        hass.bus.async_fire("esphome_update_manager_devices_updated")
+        hass.async_create_task(_refresh_local_dashboard())
         hass.async_create_task(_check_pending_force_installs(hass))
         hass.async_create_task(_check_api_only_device_transitions(hass))
         status_handler = hass.data[DOMAIN].get("status_change_handler")
@@ -1299,6 +1309,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("project_version_cache", None)
     hass.data[DOMAIN].pop("project_version_check_running", None)
     hass.data[DOMAIN].pop("recent_successful_updates", None)
+    hass.data[DOMAIN].pop("recent_flash", None)
     hass.data[DOMAIN].pop("_yaml_pv_cache", None)
     hass.data[DOMAIN].pop("api_only_online_state", None)
     return True
@@ -2107,6 +2118,7 @@ async def async_handle_force_install(hass: HomeAssistant, call: ServiceCall) -> 
                 "name": name,
                 "from_version": raw,
                 "to_version": raw,
+                "requeue": True,
             })
         else:
             offline_device_ids.append(device_id)
@@ -3252,8 +3264,58 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
                 pv_cache.pop(sid, None)
             hass.bus.async_fire("esphome_update_manager_devices_updated")
 
+    # Flag devices whose YAML changed (never used by auto install)
+    for d in devices:
+        d["yaml_modified"] = _is_yaml_modified(
+            hass, d.get("device_id"), d.get("is_external", False)
+        )
+
     devices.sort(key=lambda d: (d["name"] or "").lower())
     return devices
+
+def _is_yaml_modified(hass: HomeAssistant, device_id: str | None, is_external: bool) -> bool:
+    """Return True if the YAML differs from the firmware on the device."""
+    if not device_id:
+        return False
+
+    # Right after a flash the dashboard data can still be stale
+    flashed = hass.data[DOMAIN].get("recent_flash", {}).get(device_id)
+    if flashed and (datetime.now() - flashed).total_seconds() < 90:
+        return False
+
+    device = dr.async_get(hass).async_get(device_id)
+    if not device:
+        return False
+    node_name = _get_esphome_node_name(hass, device)
+    if not node_name:
+        return False
+    mac_suffix = _get_mac_suffix(device)
+
+    if is_external:
+        coordinator = hass.data[DOMAIN].get("external_dashboard")
+        if not coordinator or not coordinator.available:
+            return False
+        record = _match_device_to_external_dashboard(
+            hass,
+            device.name_by_user or node_name,
+            original_name=node_name,
+            mac_suffix=mac_suffix,
+        )
+    else:
+        filename = _get_local_config_filename(hass, node_name, mac_suffix)
+        manager = hass.data.get("esphome_dashboard_manager")
+        dashboard = manager.async_get() if manager else None
+        records = (dashboard.data or {}) if dashboard else {}
+        record = next(
+            (r for r in records.values() if r.get("configuration") == filename), None
+        )
+
+    if not record or not record.get("has_pending_changes"):
+        return False
+    # Require two known, different hashes to avoid false positives
+    expected = record.get("expected_config_hash")
+    deployed = record.get("deployed_config_hash")
+    return bool(expected and deployed and expected != deployed)
 
 async def _check_api_only_device_transitions(hass: HomeAssistant) -> None:
     """Detect offline→online transitions for ESPHome devices without a
@@ -3432,6 +3494,7 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
             "name": name,
             "from_version": device.sw_version,
             "to_version": device.sw_version,
+            "requeue": True,
         })
         processed_ids.append(device_id)
 
@@ -3822,6 +3885,9 @@ async def ws_refresh_project_versions(hass, connection, msg):
         except Exception as err:
             _LOGGER.debug("External dashboard refresh failed during manual refresh: %s", err)
 
+    # Data was just refreshed, so stop suppressing "Modified" after a flash
+    hass.data[DOMAIN].pop("recent_flash", None)
+    
     # Re-check project versions for all devices (fills cache)
     await _check_all_devices_project_version(hass)
 
