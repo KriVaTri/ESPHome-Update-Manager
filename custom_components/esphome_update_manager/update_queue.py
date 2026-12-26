@@ -191,6 +191,22 @@ class UpdateQueue:
             for eid in entity_ids
         ]
 
+    @property
+    def accepts_additions(self) -> bool:
+        """Return True if devices can be added to the running queue."""
+        return (
+            self._running
+            and self._accepting
+            and not self._cancelled
+            and self.operation == "force_install"
+        )
+
+    def handled(self, device_id: str | None) -> bool:
+        """Return True if this run already has the device (skipped ones may return)."""
+        return bool(device_id) and any(
+            r.device_id == device_id and r.status != STATUS_SKIPPED for r in self._queue
+        )
+
     def append(
         self,
         entity_ids: list[str],
