@@ -8,7 +8,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 
 ## Overview Panel
 
-<img height="405" alt="overview" src="https://github.com/user-attachments/assets/4a6bb69c-dbeb-45b8-a0e7-ec5c1f326ccf" />
+<img height="405" alt="overview" src="https://github.com/user-attachments/assets/e53bd261-0b0a-40b4-a13c-6f74f8945df4" />
 
 ## Table of Contents
 
@@ -47,32 +47,33 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 
 ## Features
 
-- **Centralized dashboard** — View all ESPHome devices, their firmware versions, and status in one place
-- **External dashboard support** — Connect to an ESPHome dashboard running on another machine (e.g., a separate build server)
-- **Dashboard authentication** — Support for username/password authentication on external dashboards
-- **Mixed setup support** — Use both local ESPHome add-on and external dashboard simultaneously
-- **Batch updates** — Select multiple devices and update them sequentially with a single click
-- **Individual updates** — Update a single device directly from the panel
-- **Force Install** — Recompile and upload via the ESPHome dashboard, even when no update is available. Also used for project version updates
-- **Pending Force Install for offline devices** — Queue offline (e.g. deep sleep) devices for force install; they are automatically installed as soon as they come online
-- **Auto-install** — automatically start updates when new firmware or a new project version becomes available
-- **Manual refresh** — refresh button and service to re-check project versions, dashboards, and pending devices on demand or from automations
-- **Enable firmware entities** — Disabled firmware update entities can be enabled directly from the panel
-- **Exclude devices from auto-install** — Mark devices to be skipped by auto-install while still allowing manual force install
-- **Skipped update detection** — Devices with updates skipped via Home Assistant are clearly marked
-- **Smart error handling** — Compile errors, OTA failures, and offline devices are detected and reported immediately
-- **Failure notifications** — Persistent notifications alert you when updates fail, with a link to the update log
-- **Update log** — Detailed log of all update results, viewable directly in the panel
-- **Log history** — Access previous update logs via the **LOG** button (configurable backup count)
-- **VS Code Server add-on management** — Optionally stop the VS Code Server add-on during updates to free memory, and automatically restart it when updates are complete
-- **Real-time status** — Live progress tracking with online/offline indicators for each device
-- **Tasks popup** — Follow the progress of running updates, and review the results afterwards, in a popup opened with the **TASKS** button
-- **Modern look** — Dark tinted buttons with network icons for the online state, plus a light variant for light themes
-- **Resilient queue** — If a device fails, the queue continues with the next device
-- **Add while running** — Add more devices to a running update queue with their **Update** or **Install** button
-- **Modified detection** — with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
-- **Cancel anytime** — Cancel running updates at any time; remaining devices are marked as cancelled
-- **Granular build services** — Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
+- **Centralized dashboard** - View all ESPHome devices, their firmware versions, and status in one place
+- **External dashboard support** - Connect to an ESPHome dashboard running on another machine (e.g., a separate build server)
+- **Dashboard authentication** - Support for username/password authentication on external dashboards
+- **Mixed setup support** - Use both local ESPHome add-on and external dashboard simultaneously
+- **Batch updates** - Select multiple devices and update them sequentially with a single click
+- **Individual updates** - Update a single device directly from the panel
+- **Force Install** - Recompile and upload via the ESPHome dashboard, even when no update is available. Also used for project version updates
+- **Pending Force Install for offline devices** - Queue offline (e.g. deep sleep) devices for force install; they are automatically installed as soon as they come online
+- **Auto-install** - automatically start updates when new firmware or a new project version becomes available
+- **Manual refresh** - refresh button and service to re-check project versions, YAML changes, dashboards, and pending devices on demand or from automations
+- **Enable firmware entities** - Disabled firmware update entities can be enabled directly from the panel
+- **Exclude devices from auto-install** - Mark devices to be skipped by auto-install while still allowing manual force install
+- **Skipped update detection** - Devices with updates skipped via Home Assistant are clearly marked
+- **Modified detection** - with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
+- **Smart error handling** - Compile errors, OTA failures, and offline devices are detected and reported immediately
+- **Failure notifications** - Persistent notifications alert you when updates fail, with a link to the update log
+- **Update log** - Detailed log of all update results, viewable directly in the panel
+- **Log history** - Access previous update logs via the **LOG** button (configurable backup count)
+- **VS Code Server add-on management** - Optionally stop the VS Code Server add-on during updates to free memory, and automatically restart it when updates are complete
+- **Real-time status** - Live progress tracking with online/offline indicators for each device
+- **Tasks popup** - Follow the progress of running updates, and review the results afterwards, in a popup opened with the **TASKS** button
+- **Modern look** - Dark tinted buttons with network icons for the online state, plus a light variant for light themes
+- **Resilient queue** - If a device fails, the queue continues with the next device
+- **Add while running** - Add more devices to a running update queue with their **Update** or **Install** button
+- **Modified detection** - with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
+- **Cancel anytime** - Cancel running updates at any time; remaining devices are marked as cancelled
+- **Granular build services** - Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
 
 ## Requirements
 
@@ -96,9 +97,9 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 >
 > The integration uses a fallback chain to determine each device's online status:
 >
-> 1. **`status` binary_sensor** *(recommended)* — instant and reliable detection of online/offline transitions.
-> 2. **ESPHome integration fallback** — if no status sensor is configured, the integration falls back to the ESPHome native API connection state, but is **significantly slower and less reliable**: it can take up to several minutes before a disconnected device is detected as offline, due to the keepalive timeout of the ESPHome API.
-> 3. **Unknown** <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"></picture> — shown when neither source can determine the status.
+> 1. **`status` binary_sensor** *(recommended)* - instant and reliable detection of online/offline transitions.
+> 2. **ESPHome integration fallback** - if no status sensor is configured, the integration falls back to the ESPHome native API connection state, but is **significantly slower and less reliable**: it can take up to several minutes before a disconnected device is detected as offline, due to the keepalive timeout of the ESPHome API.
+> 3. **Unknown** <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/network-unknown.svg" width="16" height="16" alt="Unknown" align="absmiddle"></picture> - shown when neither source can determine the status.
 >
 > For best results, always add the `status` binary_sensor to your devices.
 
@@ -164,7 +165,7 @@ type: custom:esphome-update-card
 
 ### Card Configuration Options
 
-All options are optional — the card works out of the box without any configuration.
+All options are optional - the card works out of the box without any configuration.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
@@ -175,7 +176,7 @@ All options are optional — the card works out of the box without any configura
 | `hide_auto_update` | boolean | `false` | Hide the automatic update toggle |
 | `hide_results` | boolean | `false` | Hide the **TASKS** button and its progress/results popup |
 | `max_width` | string | *none* | Maximum width of the card (e.g. `900px`) |
-| `max_height` | string | *none* | Maximum height of the card — content will scroll (e.g. `600px`) |
+| `max_height` | string | *none* | Maximum height of the card - content will scroll (e.g. `600px`) |
 | `align` | string | `left` | Card alignment: `left`, `center`, or `right` |
 
 ### Example
@@ -194,7 +195,7 @@ align: center
 ```
 
 > **Note:**
-> The card shares all functionality with the panel — updates, force install, cancel, and log viewing all work the same way.
+> The card shares all functionality with the panel - updates, force install, cancel, and log viewing all work the same way.
 > The log menu opens from the **LOG** button in the toolbar, both in the panel and in the card.
 
 ## Usage
@@ -205,10 +206,10 @@ The toolbar above the device list contains four **MODE** buttons and a **TASKS**
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description |
 |--------|-------------|
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="51" height="32" alt="UPD"></picture> | Enter Firmware Update mode — select devices to update |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="51" height="32" alt="FRC"></picture> | Enter Force Install mode — select devices to recompile and reinstall |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="51" height="32" alt="EXC"></picture> | Enter Exclude mode — select devices to exclude from auto-update |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-log.svg" width="52" height="32" alt="LOG"></picture> | Open the log menu — choose the latest update log or a previous one |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="51" height="32" alt="UPD"></picture> | Enter Firmware Update mode - select devices to update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="51" height="32" alt="FRC"></picture> | Enter Force Install mode - select devices to recompile and reinstall |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="51" height="32" alt="EXC"></picture> | Enter Exclude mode - select devices to exclude from auto-update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-log.svg" width="52" height="32" alt="LOG"></picture> | Open the log menu - choose the latest update log or a previous one |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-running.svg" width="91" height="32" alt="TASKS (running)"></picture><br><picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-success.svg" width="91" height="32" alt="TASKS (success)" /></picture><br><picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-tasks-failed.svg" width="91" height="32" alt="TASKS (failed)" /></picture> | Open the Tasks popup with the progress of the running updates, or the results of the last run. The button is blue with a pulsing icon while tasks are running. Afterwards it turns green when all tasks succeeded, or red when any task failed, was skipped or was cancelled. This button is only shown while tasks are running or when there are results. |
 
 Once a mode is active, the toolbar switches to a confirm/cancel view:
@@ -241,18 +242,19 @@ The panel shows all ESPHome devices with:
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Meaning |
 |--------|---------|
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="110" height="32" alt="Update"></picture> | Firmware update ready to install — click to start |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-install.svg" width="110" height="32" alt="Install"></picture> | Project version bump ready to install — click to start |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-update.svg" width="110" height="32" alt="Update"></picture> | Firmware update ready to install - click to start |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-install.svg" width="110" height="32" alt="Install"></picture> | Project version bump ready to install - click to start |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-modified.svg" width="110" height="32" alt="Modified"></picture> | YAML was changed but not yet installed (ESPHome Device Builder) - click to install. Never installed automatically |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="121" height="32" alt="Up to date"></picture> | Device is on the latest firmware |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="110" height="32" alt="Excluded"></picture> | Device is excluded from auto-update and has an update available — manage via the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> button |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-skipped.svg" width="110" height="32" alt="Skipped"></picture> | Update was skipped via Home Assistant — clear skip in HA to update |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enable.svg" width="110" height="32" alt="Enable"></picture> | Firmware entity is disabled — click to enable |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="110" height="32" alt="Excluded"></picture> | Device is excluded from auto-update and has an update available - manage via the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> button |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-skipped.svg" width="110" height="32" alt="Skipped"></picture> | Update was skipped via Home Assistant - clear skip in HA to update |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enable.svg" width="110" height="32" alt="Enable"></picture> | Firmware entity is disabled - click to enable |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-enabling.svg" width="124" height="32" alt="Enabling…"></picture> | Entity is being enabled, waiting for HA to pick it up |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-updating.svg" width="125" height="32" alt="Updating…"></picture> | Update is in progress |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-installing.svg" width="126" height="32" alt="Installing…"></picture> | Force install is in progress |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-compiling.svg" width="133" height="32" alt="Compiling…"></picture> | Compiling only is in progress |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-uploading.svg" width="133" height="32" alt="Uploading…"></picture> | Uploading only is in progress |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"></picture> | Device is queued for force install — will start automatically when device comes online |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"></picture> | Device is queued for force install - will start automatically when device comes online |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-offline.svg" width="110" height="32" alt="Offline"></picture> | Device is not reachable |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-unavailable.svg" width="111" height="32" alt="Unavailable"></picture> | Firmware entity is unavailable (or external dashboard offline) |
 
@@ -274,12 +276,12 @@ Force Install recompiles the firmware via the ESPHome dashboard and uploads it v
 - You want to push a configuration change that does not change the firmware version
 - A device's project version in the YAML is higher than what is installed on the device
 - You want to force a clean reinstall of the current firmware
-- You want to update multiple devices in one batch — Force Install compiles and uploads all selected devices sequentially, without needing a firmware version bump.
+- You want to update multiple devices in one batch - Force Install compiles and uploads all selected devices sequentially, without needing a firmware version bump.
 - You want to install a modified yaml to an offline device when it comes online
 
 #### Via frontend
 
-1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> in the toolbar — the panel switches to Force Install mode and **all** devices become selectable, including offline and unavailable ones
+1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> in the toolbar - the panel switches to Force Install mode and **all** devices become selectable, including offline and unavailable ones
 2. Select one or more devices using the checkboxes (or click the **Select all** checkbox in the toolbar)
 3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to start
 4. **Online devices** are recompiled and uploaded immediately, sequentially
@@ -291,21 +293,21 @@ Force Install recompiles the firmware via the ESPHome dashboard and uploads it v
 
 #### Pending force install for offline devices
 
-Devices that are offline (e.g., deep sleep devices) when you trigger a Force Install are not skipped — they are added to a persistent **pending list**. The integration watches for these devices to come online and automatically starts the force install at that moment.
+Devices that are offline (e.g., deep sleep devices) when you trigger a Force Install are not skipped - they are added to a persistent **pending list**. The integration watches for these devices to come online and automatically starts the force install at that moment.
 
 **How it works:**
 
 1. Select one or more offline devices in Force Install mode (or pass them to the `esphome_update_manager.force_install` service) and confirm (Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture>)
-2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode again — pending devices appear pre-selected — uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
+2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode again - pending devices appear pre-selected - uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
 3. When a pending device comes online (status sensor goes `on` or ESPHome native API reconnects), the integration waits a short debounce window of ~15 seconds so multiple devices waking up at the same time can be batched
 4. Once ready, the force install starts automatically for all online pending devices in a single batch
-5. After the force install completes, the device is removed from the pending list — regardless of success or failure
+5. After the force install completes, the device is removed from the pending list - regardless of success or failure
 
 **Properties:**
 - The pending list is persisted across Home Assistant restarts
 - A pending device that is removed from Home Assistant is automatically cleaned up
 - If a normal update queue is already running when a pending device comes online, the integration retries every 60 seconds until the queue is free
-- Pending state is independent from auto-update — pending devices are always force installed, even when auto-update is disabled
+- Pending state is independent from auto-update - pending devices are always force installed, even when auto-update is disabled
 
 > **Tip:** Combine pending force install with the [Deep sleep devices](#deep-sleep-devices) automation to fully automate firmware updates for battery-powered devices.
 
@@ -324,9 +326,9 @@ Force Install can also be triggered via a Home Assistant service call, useful fo
 - **Offline devices** are added to the pending list and will be installed automatically when they come online
 - If the queue is already running, all selected devices are added to the pending list and will be installed when the queue is free
 
-> **Note:** The force_install service respects the "Stop VS Code Server" setting — if enabled, the VS Code Server add-on will be stopped before the update and restarted afterwards.
+> **Note:** The force_install service respects the "Stop VS Code Server" setting - if enabled, the VS Code Server add-on will be stopped before the update and restarted afterwards.
 
-**Example automation — force install a specific device:**
+**Example automation - force install a specific device:**
 
 ```yaml
 actions:
@@ -335,7 +337,7 @@ actions:
       device_id: "abc123def456"
 ```
 
-**Example automation — force install multiple devices (mix of online + offline allowed):**
+**Example automation - force install multiple devices (mix of online + offline allowed):**
 
 ```yaml
 actions:
@@ -350,7 +352,7 @@ actions:
 
 #### Project version auto-install
 
-The integration automatically checks whether the project version defined in the YAML matches the version installed on the device. When a higher project version is found in the YAML, the device is shown in the panel with the new version and — depending on your settings — automatically force installed.
+The integration automatically checks whether the project version defined in the YAML matches the version installed on the device. When a higher project version is found in the YAML, the device is shown in the panel with the new version and - depending on your settings - automatically force installed.
 
 **User control via scope dropdown:**
 
@@ -385,7 +387,7 @@ In the Auto install bar you can choose **what** the integration should install a
 
 **Online vs offline devices:**
 - **Online devices** with a project bump are installed automatically (if scope allows it) or can be installed manually via the **Install** button
-- **Offline devices** with a project bump are shown in the panel with their new version visible — they are not auto-installed until they come back online
+- **Offline devices** with a project bump are shown in the panel with their new version visible - they are not auto-installed until they come back online
 
 **Requirements for project version check:**
 - The device YAML must contain a `project` block with a `version` field:
@@ -401,11 +403,11 @@ In the Auto install bar you can choose **what** the integration should install a
 
 ### Exclude devices from auto-install
 
-Sometimes you want certain devices to **not** be installed automatically — for example a critical device that you only want to update manually after testing, or a device with an unstable firmware/project version where you want to wait.
+Sometimes you want certain devices to **not** be installed automatically - for example a critical device that you only want to update manually after testing, or a device with an unstable firmware/project version where you want to wait.
 
 **How it works:**
 
-1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> in the toolbar — the panel switches to Exclude mode and every device becomes selectable
+1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exc.svg" width="41" height="26" alt="EXC" align="absmiddle"></picture> in the toolbar - the panel switches to Exclude mode and every device becomes selectable
 2. Devices that are already excluded appear **pre-selected**
 3. Check the devices you want to exclude (or uncheck devices you no longer want to exclude)
 4. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"></picture> to apply
@@ -415,11 +417,11 @@ Sometimes you want certain devices to **not** be installed automatically — for
 - The device is **not** selectable in Firmware Update mode
 - **Auto install** skips the device for both firmware updates **and** project version bumps, even when the scope includes them
 - The pending project bump is still detected and visible in the panel (with the new version shown), so you can decide to install it manually
-- **Force Install** still works — exclude only applies to automatic installs, not to manual or service-triggered force installs
+- **Force Install** still works - exclude only applies to automatic installs, not to manual or service-triggered force installs
 
-**Up-to-date excluded devices** show the regular <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="98" height="26" alt="Up to date" align="absmiddle"></picture> button — the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="89" height="26" alt="Excluded" align="absmiddle"></picture> indication is only visible when an update or project bump is available, since that is when the exclusion actually has an effect.
+**Up-to-date excluded devices** show the regular <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-up-to-date.svg" width="98" height="26" alt="Up to date" align="absmiddle"></picture> button - the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-excluded.svg" width="89" height="26" alt="Excluded" align="absmiddle"></picture> indication is only visible when an update or project bump is available, since that is when the exclusion actually has an effect.
 
-When you remove devices from the exclude list and confirm with <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"></picture> , the integration immediately re-evaluates auto install for the newly un-excluded devices — both firmware updates and project bumps are queued if applicable (and the scope allows it).
+When you remove devices from the exclude list and confirm with <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" height="26" width="142" alt="Save Excluded (n)" align="absmiddle"></picture> , the integration immediately re-evaluates auto install for the newly un-excluded devices - both firmware updates and project bumps are queued if applicable (and the scope allows it).
 
 ### Auto install
 
@@ -429,9 +431,9 @@ The Auto install bar contains:
 
 <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/bars/auto-install-disabled.svg" width="560" height="40" alt="Auto install bar, disabled"></picture>
 
-- **Checkbox** — enables or disables automatic installation
-- **Scope dropdown** — controls what is installed automatically: `Firmware only`, `Project only`, or `Firmware + Project` (see [Project version auto-install](#project-version-auto-install))
-- **Refresh button (↻)** — immediately re-checks project versions, dashboards, and pending force installs without waiting for the next poll cycle
+- **Checkbox** - enables or disables automatic installation
+- **Scope dropdown** - controls what is installed automatically: `Firmware only`, `Project only`, or `Firmware + Project` (see [Project version auto-install](#project-version-auto-install))
+- **Refresh button (↻)** - immediately re-checks project versions, dashboards, and pending force installs without waiting for the next poll cycle
 
 When enabled, the integration monitors all ESPHome device update entities and project version bumps according to the selected scope. Installs start automatically on:
 
@@ -487,7 +489,7 @@ No parameters.
 - Re-evaluates the pending force install list
 - Kicks off auto install for any newly detected updates (if auto install is enabled)
 
-**Example automation — re-check project versions every hour:**
+**Example automation - re-check project versions every hour:**
 
 ```yaml
 alias: ESPHome refresh project versions
@@ -532,7 +534,7 @@ In addition to `start_updates` and `force_install`, the integration provides thr
 | Recover from a corrupted build | `clean_build_files` followed by `compile` |
 | Batch OTA during a maintenance window | `compile` all devices overnight, then `upload` later |
 
-**Example automation — pre-compile before a sleeping sensor wakes up:**
+**Example automation - pre-compile before a sleeping sensor wakes up:**
 
 ```yaml
 alias: Pre-compile sleeping sensor
@@ -543,10 +545,10 @@ actions:
   - action: esphome_update_manager.compile
     data:
       device_id: "abc123def456"
-  # Device wakes around 07:00 — OTA upload is now instant
+  # Device wakes around 07:00 - OTA upload is now instant
 ```
 
-**Example automation — clean all devices weekly:**
+**Example automation - clean all devices weekly:**
 
 ```yaml
 alias: Weekly clean of all ESPHome build files
@@ -562,7 +564,7 @@ actions:
     # No device_id → cleans all ESPHome devices
 ```
 
-**Example script — clean + compile + upload chain for one device:**
+**Example script - clean + compile + upload chain for one device:**
 
 ```yaml
 sequence:
@@ -595,7 +597,7 @@ sequence:
     timeout: "00:10:00"
 ```
 
-> **Note:** Only one operation can run at a time — if the update queue is already busy when you call one of these services, the call fails with an error. Wait for the current operation to finish, or chain them sequentially as shown above.
+> **Note:** Only one operation can run at a time - if the update queue is already busy when you call one of these services, the call fails with an error. Wait for the current operation to finish, or chain them sequentially as shown above.
 
 ### VS Code Server add-on
 
@@ -619,7 +621,7 @@ The <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update
 |------|--------|-------------|
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-success.svg" width="18" height="18" alt="Success" align="absmiddle"></picture> | Success | Task completed successfully |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-failed.svg" width="18" height="18" alt="Failed" align="absmiddle"></picture> | Failed | Task failed (with error details) |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-skipped.svg" width="18" height="18" alt="Skipped" align="absmiddle"></picture> | Skipped | Device was unavailable — skipped |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-skipped.svg" width="18" height="18" alt="Skipped" align="absmiddle"></picture> | Skipped | Device was unavailable - skipped |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-cancelled.svg" width="18" height="18" alt="Cancelled" align="absmiddle"></picture> | Cancelled | Task was cancelled by user |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-queued.svg" width="18" height="18" alt="Queued" align="absmiddle"></picture> | Queued | Waiting in queue |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/icons/status-running.svg" width="18" height="18" alt="Running" align="absmiddle"></picture> | Running | Currently running |
@@ -630,8 +632,8 @@ When no tasks are running, the popup has two buttons: **View Log** opens the lat
 
 Access update logs via the **LOG** button in the toolbar:
 
-- **Latest Log** — View the most recent update log
-- **Previous Logs** — Browse previous update logs (configurable, default: 5)
+- **Latest Log** - View the most recent update log
+- **Previous Logs** - Browse previous update logs (configurable, default: 5)
 
 Each log includes:
 - Timestamp of the job run and integration version used
@@ -700,7 +702,7 @@ alias: Deep sleep after wake-up or update
 description: >
   Handles ALL deep sleep devices. On every wake-up (normal wake AND the
   reboot after an install), the device gets its full awake_window_seconds
-  before being put back to sleep — unless an update is pending/running,
+  before being put back to sleep - unless an update is pending/running,
   in which case it stays awake until that update finishes (then still
   gets its awake_window_seconds before sleeping).
 mode: parallel
@@ -737,7 +739,7 @@ actions:
                  and state_attr(trigger.entity_id, 'friendly_name') is not none
                  and (states[trigger.entity_id].last_changed | string) == (wake_last_changed | string) }}
             # ^ if this is false, the sensor flipped again during our wait
-            #   (a reboot happened) — a newer run or the finished-task is
+            #   (a reboot happened) - a newer run or the finished-task is
             #   already handling this device, so we stop here silently
           - action: esphome_update_manager.get_device_status
             data:
@@ -799,7 +801,7 @@ actions:
                     # Give it its normal awake window (device does its
                     # tasks now, on this reboot's wake cycle)
                     - delay: "{{ awake_window_seconds }}"
-                    # Final safety check before sleeping — in case
+                    # Final safety check before sleeping - in case
                     # something new got queued for it in the meantime
                     - action: esphome_update_manager.get_device_status
                       data:
@@ -935,12 +937,12 @@ The integration handles various failure scenarios gracefully:
 ### Authentication failed
 - Verify your username and password are correct
 - Check that basic authentication is enabled on your external dashboard
-- The integration uses HTTP Basic Authentication — other authentication methods are not supported
+- The integration uses HTTP Basic Authentication - other authentication methods are not supported
 - Check Home Assistant logs for `401` errors
 
 ### External dashboard devices show "Unavailable"
-- The external dashboard may be offline — check the dashboard status
-- Authentication may have failed — verify your credentials
+- The external dashboard may be offline - check the dashboard status
+- Authentication may have failed - verify your credentials
 - Devices will automatically become available when the dashboard reconnects
 
 ### Local dashboard devices show "Unavailable"
@@ -969,4 +971,4 @@ To completely remove the integration, follow these steps in order:
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](LICENSE) for details.
