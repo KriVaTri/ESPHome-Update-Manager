@@ -70,6 +70,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 - **Modern look** — Dark tinted buttons with network icons for the online state, plus a light variant for light themes
 - **Resilient queue** — If a device fails, the queue continues with the next device
 - **Add while running** — Add more devices to a running update queue with their **Update** or **Install** button
+- **Modified detection** — with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
 - **Cancel anytime** — Cancel running updates at any time; remaining devices are marked as cancelled
 - **Granular build services** — Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
 
