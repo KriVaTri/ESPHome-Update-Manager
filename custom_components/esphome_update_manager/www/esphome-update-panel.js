@@ -1223,6 +1223,8 @@ class ESPHomeUpdatePanel extends LitElement {
     if (d.update_available && d.excluded) return { label: "Excluded", cls: "btn-excluded", disabled: true, action: null, spinner: false };
     if (d.update_available) return { label: "Update", cls: "btn-update", disabled: busy, action: "update", spinner: false };
     if (d.skipped) return { label: "Skipped", cls: "btn-skipped", disabled: true, action: null, spinner: false };
+    if (d.yaml_modified && d.excluded) return { label: "Excluded", cls: "btn-excluded", disabled: true, action: null, spinner: false };
+    if (d.yaml_modified) return { label: "Modified", cls: "btn-modified", disabled: busy, action: "install", spinner: false, title: "YAML changed — click to install." };
     return { label: "Up to date", cls: "btn-uptodate", disabled: true, action: null, spinner: false };
   }
 
@@ -1572,7 +1574,8 @@ class ESPHomeUpdatePanel extends LitElement {
         box-sizing: border-box;
       }
       button:disabled { cursor: default; }
-      .btn-update:disabled { opacity: 0.45; }
+      .btn-update:disabled,
+      .btn-modified:disabled { opacity: 0.45; }
       .device-row > button {
         min-width: 110px;
         justify-content: center;
@@ -1589,12 +1592,14 @@ class ESPHomeUpdatePanel extends LitElement {
       .btn-enable,
       .btn-enabling { background: #3a2a10; color: #ffb020; }
       .btn-unavailable { background: #1c2a38; color: #7fb8e6; }
+      .btn-modified { background: #35300c; color: #ffd60a; }
       .btn-offline { background: #2b2b2b; color: #a0a0a0; }
       .btn-skipped,
       .btn-excluded { background: #2e1a38; color: #d08ae8; }
 
       .btn-uptodate::before,
-      .btn-update::before {
+      .btn-update::before,
+      .btn-modified::before {
         content: "";
         width: 14px;
         height: 14px;
@@ -1607,6 +1612,9 @@ class ESPHomeUpdatePanel extends LitElement {
       }
       .btn-update {
         --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12l1.4 1.4L11 7.8V20h2V7.8l5.6 5.6L20 12l-8-8z'/%3E%3C/svg%3E");
+      }
+      .btn-modified {
+        --btn-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z'/%3E%3C/svg%3E");
       }
       .btn-select-all {
         flex: 0 0 24px;
@@ -2113,6 +2121,7 @@ class ESPHomeUpdatePanel extends LitElement {
       :host([light]) .btn-enable,
       :host([light]) .btn-enabling { background: #fdefd5; color: #9a6200; }
       :host([light]) .btn-unavailable { background: #e0ecf6; color: #3a6f98; }
+      :host([light]) .btn-modified { background: #fbf3c4; color: #7a6400; }
       :host([light]) .btn-offline { background: #e8e8e8; color: #6b6b6b; }
       :host([light]) .btn-skipped,
       :host([light]) .btn-excluded { background: #f1e3f6; color: #8a3fa8; }
@@ -2259,11 +2268,11 @@ render() {
             </select>
             <button
               class="refresh-btn ${this._refreshingPV ? 'spinning' : ''}"
-              title="Re-check project versions now"
+              title="Check for YAML and project version changes"
               ?disabled=${this._refreshingPV}
               @click=${this._refreshProjectVersions}>
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17.65 6.35A7.958 7.958 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 11a8 8 0 0 1 14.3-3.9M19 3v4.5h-4.5M20 13a8 8 0 0 1-14.3 3.9M5 21v-4.5h4.5"/>
               </svg>
             </button>
             ${this._autoUpdateEnabled
@@ -2481,6 +2490,7 @@ render() {
             : ""}
         </span>
         <button class="${btn.cls}"
+          title="${btn.title || ''}"
           ?disabled=${btn.disabled}
           @click=${() => this._handleButtonClick(d)}>
           ${btn.spinner ? html`<span class="spinner"></span>` : ""}
