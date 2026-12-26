@@ -46,6 +46,7 @@ class DeviceUpdateResult:
         is_force_install: bool = False,
         device_id: str | None = None,
         name: str | None = None,
+        requeue: bool = False,
     ) -> None:
         self.entity_id = entity_id
         self.name = name
@@ -57,6 +58,7 @@ class DeviceUpdateResult:
         self.to_version: str | None = to_version
         self.is_force_install: bool = is_force_install
         self.device_id: str | None = device_id
+        self.requeue = requeue
 
 
 class UpdateQueue:
@@ -172,6 +174,7 @@ class UpdateQueue:
                     name=d.get("name"),
                     from_version=d.get("from_version"),
                     to_version=d.get("to_version"),
+                    requeue=d.get("requeue", False),
                 )
                 for d in force_install_devices
             ]
@@ -322,6 +325,7 @@ class UpdateQueue:
                     # _trigger_device_online_checks pops the cache once it
                     # confirms device_v >= yaml_v.
                     if self._operation in ("upload", "force_install"):
+                        data.setdefault("recent_flash", {})[item.device_id] = datetime.now()
                         from homeassistant.helpers import entity_registry as er
                         from . import _is_device_online
                         ent_reg = er.async_get(self.hass)
@@ -500,6 +504,33 @@ class UpdateQueue:
                 if not item.is_force_install:
                     item.to_version = item.from_version
 
+    async def _skip_if_offline(self, item: DeviceUpdateResult) -> bool:
+        """Mark the item as skipped if the device is offline (e.g. deep sleep)."""
+        from homeassistant.helpers import entity_registry as er
+        from . import _is_device_online
+
+        if _is_device_online(self.hass, er.async_get(self.hass), item.device_id) is not False:
+            return False
+
+        item.status = STATUS_SKIPPED
+        item.error = "Device unavailable — skipped"
+        item.to_version = item.from_version
+        item.finished_at = datetime.now()
+
+        # Keep a scheduled force install for the next time the device wakes up
+        if item.requeue:
+            data = self.hass.data[DOMAIN]
+            settings = data.get("settings", {})
+            settings.setdefault("pending_force_installs", {})[item.device_id] = {
+                "name": item.name,
+                "queued_at": datetime.now().isoformat(),
+            }
+            store = data.get("store")
+            if store:
+                await store.async_save(settings)
+            self.hass.bus.async_fire("esphome_update_manager_devices_updated")
+        return True
+
     async def _force_install_device(self, item: DeviceUpdateResult) -> None:
         """Force install a device via ESPHome dashboard (compile + OTA upload)."""
         from homeassistant.helpers import device_registry as dr
@@ -523,6 +554,11 @@ class UpdateQueue:
             item.error = "Device not found"
             item.finished_at = datetime.now()
             return
+
+        # Compile-only and clean don't need the device to be online
+        if getattr(self, "_operation", "force_install") in ("force_install", "upload"):
+            if await self._skip_if_offline(item):
+                return
 
         from . import _get_esphome_node_name
         original_name = _get_esphome_node_name(self.hass, device)
@@ -715,6 +751,9 @@ class UpdateQueue:
             item.finished_at = datetime.now()
             return
 
+        if await self._skip_if_offline(item):
+            return
+            
         # Step 2: Upload via OTA
         if self._cancelled:
             item.status = STATUS_CANCELLED
@@ -782,6 +821,9 @@ class UpdateQueue:
             item.finished_at = datetime.now()
             return
 
+        if await self._skip_if_offline(item):
+            return
+            
         _LOGGER.info("Updating external device via dashboard: %s", configuration)
 
         compile_success = await coordinator.async_compile(configuration)
@@ -797,6 +839,9 @@ class UpdateQueue:
             item.finished_at = datetime.now()
             return
 
+        if await self._skip_if_offline(item):
+            return
+            
         from . import _resolve_ota_port
         ota_port = _resolve_ota_port(self.hass, item.device_id)
         upload_success = await coordinator.async_upload(configuration, ota_port)
