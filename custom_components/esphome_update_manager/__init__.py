@@ -1764,8 +1764,16 @@ async def _flush_pending_project_installs(hass: HomeAssistant) -> None:
     if not pending:
         return
 
+    # Settings may have changed while these installs were waiting
+    settings = hass.data[DOMAIN].get("settings", {})
+    if (
+        not settings.get("auto_update_enabled", False)
+        or settings.get("auto_update_scope", "firmware") == "firmware"
+    ):
+        return
+
     queue: UpdateQueue = hass.data[DOMAIN]["queue"]
-    if queue.is_running:
+    if queue.is_running and not queue.accepts_additions:
         hass.data[DOMAIN]["pending_project_installs"] = pending
         async def _retry():
             await asyncio.sleep(60)
@@ -1810,6 +1818,16 @@ async def _flush_pending_project_installs(hass: HomeAssistant) -> None:
         return
 
     force_install_devices = list(pending.values())
+    if queue.is_running:
+        force_install_devices = [
+            d for d in force_install_devices if not queue.handled(d["device_id"])
+        ]
+        if force_install_devices:
+            queue.append(
+                [d["entity_id"] for d in force_install_devices],
+                force_install_devices=force_install_devices,
+            )
+        return
     _LOGGER.info(
         "Starting force install for %d device(s) with project version update: %s",
         len(force_install_devices),
@@ -1877,7 +1895,7 @@ async def _check_and_start_auto_update(hass: HomeAssistant) -> None:
     queue: UpdateQueue = hass.data[DOMAIN]["queue"]
 
     # Don't start if already running
-    if queue.is_running:
+    if queue.is_running and not queue.accepts_additions:
         return
 
     # Get failed and excluded devices (permanent until manual success)
@@ -1896,6 +1914,8 @@ async def _check_and_start_auto_update(hass: HomeAssistant) -> None:
         if device_id and device_id in failed_devices:
             continue
         if device_id and device_id in excluded_devices:
+            continue
+        if queue.is_running and queue.handled(device_id):
             continue
 
         # Project-only bumps must always go via the project flow (force install),
@@ -1929,13 +1949,13 @@ async def _check_and_start_auto_update(hass: HomeAssistant) -> None:
             stop_addon_slug = VSCODE_ADDON_SLUG
 
     # Double-check before starting (race condition protection)
-    if queue.is_running:
-        return
-
     try:
-        queue.start(updatable, stop_addon_slug=stop_addon_slug, version_info=version_info)
+        if queue.is_running:
+            queue.append(updatable, version_info=version_info)
+        else:
+            queue.start(updatable, stop_addon_slug=stop_addon_slug, version_info=version_info)
     except RuntimeError:
-        # Queue was started by another task, ignore silently
+        # Queue is finishing or busy; the check after the run picks these up
         pass
 
 async def _remove_auto_update_listener(hass: HomeAssistant) -> None:
@@ -2157,6 +2177,18 @@ async def async_handle_force_install(hass: HomeAssistant, call: ServiceCall) -> 
         return
 
     queue: UpdateQueue = hass.data[DOMAIN]["queue"]
+    # Add to the running queue right away when it accepts additions
+    if queue.accepts_additions:
+        queue.append(
+            [d["entity_id"] for d in online_devices],
+            force_install_devices=online_devices,
+        )
+        _LOGGER.info(
+            "Added %d device(s) to the running queue: %s",
+            len(online_devices),
+            [d["name"] for d in online_devices],
+        )
+        return
     if queue.is_running:
         # Online devices can't run now → fall back to pending so they retry later
         pending: dict = settings.get("pending_force_installs", {})
@@ -3380,7 +3412,7 @@ async def _check_pending_force_installs(hass: HomeAssistant) -> None:
     if queue is None:
         return
 
-    if queue.is_running:
+    if queue.is_running and not queue.accepts_additions:
         if hass.data[DOMAIN].get("pending_force_install_retry"):
             return
         hass.data[DOMAIN]["pending_force_install_retry"] = True
@@ -3449,7 +3481,7 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
     if queue is None:
         return
 
-    if queue.is_running:
+    if queue.is_running and not queue.accepts_additions:
         async def _retry():
             await asyncio.sleep(60)
             await _check_pending_force_installs(hass)
@@ -3531,11 +3563,17 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
     )
 
     try:
-        queue.start(
-            entity_ids=[d["entity_id"] for d in ready_devices],
-            force_install_devices=ready_devices,
-            stop_addon_slug=stop_addon_slug,
-        )
+        if queue.is_running:
+            queue.append(
+                [d["entity_id"] for d in ready_devices],
+                force_install_devices=ready_devices,
+            )
+        else:
+            queue.start(
+                entity_ids=[d["entity_id"] for d in ready_devices],
+                force_install_devices=ready_devices,
+                stop_addon_slug=stop_addon_slug,
+            )
     except RuntimeError as err:
         _LOGGER.warning("Failed to start pending force install, restoring to pending: %s", err)
         for d in ready_devices:
