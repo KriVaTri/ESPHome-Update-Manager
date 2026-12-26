@@ -786,11 +786,10 @@ class LocalDashboardCoordinator:
             return None
 
     async def async_request_refresh(self) -> None:
-        """No-op for API compatibility with ExternalDashboardCoordinator.
-        
-        The local dashboard has no device list to refresh — device matching
-        happens via HA's entity/device registry.
-        """
-        return
+        """Refresh HA's dashboard data so YAML changes show up right away."""
+        manager = self._hass.data.get("esphome_dashboard_manager")
+        dashboard = manager.async_get() if manager else None
+        if dashboard:
+            await dashboard.async_request_refresh()
 
 # EOF
