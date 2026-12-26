@@ -8,7 +8,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 
 ## Overview Panel
 
-<img height="405" alt="overview" src="https://github.com/user-attachments/assets/e53bd261-0b0a-40b4-a13c-6f74f8945df4" />
+<img height="405" alt="overview" src="https://github.com/user-attachments/assets/1d2d9f52-6139-4c40-b2f5-1191f8584b12" />
 
 ## Table of Contents
 
@@ -70,7 +70,7 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 - **Tasks popup** - Follow the progress of running updates, and review the results afterwards, in a popup opened with the **TASKS** button
 - **Modern look** - Dark tinted buttons with network icons for the online state, plus a light variant for light themes
 - **Resilient queue** - If a device fails, the queue continues with the next device
-- **Add while running** - Add more devices to a running update queue with their **Update** or **Install** button
+- **Add while running** - Add more devices to a running update queue with their **Update** or **Install** button; automatic installs are added to it too
 - **Modified detection** - with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
 - **Cancel anytime** - Cancel running updates at any time; remaining devices are marked as cancelled
 - **Granular build services** - Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
@@ -267,7 +267,7 @@ The panel shows all ESPHome devices with:
 5. Follow the progress in the **TASKS** popup
 6. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"></picture> to stop the queue at any time
 
-While updates are running, you can still click **Update** or **Install** on another device. It is added to the end of the queue. This is not possible while a clean, compile or upload task is running.
+While updates are running, you can still click **Update** or **Install** on another device. It is added to the end of the queue. Automatic firmware and project updates and pending force installs are added the same way. This is not possible while a clean, compile or upload task is running.
 
 ### Force Install
 
@@ -306,7 +306,7 @@ Devices that are offline (e.g., deep sleep devices) when you trigger a Force Ins
 **Properties:**
 - The pending list is persisted across Home Assistant restarts
 - A pending device that is removed from Home Assistant is automatically cleaned up
-- If a normal update queue is already running when a pending device comes online, the integration retries every 60 seconds until the queue is free
+- If an update queue is already running when a pending device comes online, the device is added to the end of it. While a clean, compile or upload task is running, the integration retries every 60 seconds
 - Pending state is independent from auto-update - pending devices are always force installed, even when auto-update is disabled
 
 > **Tip:** Combine pending force install with the [Deep sleep devices](#deep-sleep-devices) automation to fully automate firmware updates for battery-powered devices.
@@ -324,7 +324,7 @@ Force Install can also be triggered via a Home Assistant service call, useful fo
 **Behavior:**
 - **Online devices** are force installed immediately
 - **Offline devices** are added to the pending list and will be installed automatically when they come online
-- If the queue is already running, all selected devices are added to the pending list and will be installed when the queue is free
+- If the queue is already running, online devices are added to the end of it. While a clean, compile or upload task is running, they are added to the pending list and installed afterwards
 
 > **Note:** The force_install service respects the "Stop VS Code Server" setting - if enabled, the VS Code Server add-on will be stopped before the update and restarted afterwards.
 
@@ -383,7 +383,7 @@ In the Auto install bar you can choose **what** the integration should install a
 3. If the YAML version is higher than the installed version, the bump is cached and shown in the panel
 4. If auto install is enabled with a scope that includes project bumps, a Force Install is queued automatically
 5. Multiple devices detected at the same time are grouped and started as a single batch (~15 second debounce)
-6. If the update queue is already running, the Force Install is retried until the queue is free
+6. If an update queue is already running, the Force Install is added to the end of it. While a clean, compile or upload task is running, it is retried afterwards
 
 **Online vs offline devices:**
 - **Online devices** with a project bump are installed automatically (if scope allows it) or can be installed manually via the **Install** button
@@ -918,7 +918,7 @@ The integration handles various failure scenarios gracefully:
 
 ### Pending force install does not trigger when the device wakes up
 - Verify the device is still in the pending list (visible as **Pending** in the panel)
-- If the regular update queue is running, pending installs are retried every 60 seconds until the queue is free
+- While a clean, compile or upload task is running, pending installs are retried every 60 seconds
 - Check Home Assistant logs for `esphome_update_manager` entries
 
 ### Deep sleep automation does not put devices back to sleep
