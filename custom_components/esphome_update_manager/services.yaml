@@ -86,12 +86,21 @@ get_device_status:
     device_id:
       name: Device(s)
       description: One or more Home Assistant device IDs to check.
-      required: true
+      required: false
       example: "['abc123def456']"
       selector:
         device:
           multiple: true
           integration: esphome
+    mac_address:
+      name: MAC address
+      description: >-
+        Alternative for Device(s): one or more MAC addresses. Lets an ESPHome
+        device identify itself.
+      required: false
+      example: "AA:BB:CC:DD:EE:FF"
+      selector:
+        text:
 
 upload:
   name: OTA upload firmware
