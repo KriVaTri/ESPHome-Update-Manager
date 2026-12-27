@@ -196,7 +196,17 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
     # Device status service (for use in automations, e.g. deep sleep handling)
     async def _handle_get_device_status(call: ServiceCall) -> dict:
-        device_ids = call.data["device_id"]
+        device_ids = list(call.data.get("device_id", []))
+
+        # ESPHome devices can identify themselves by their MAC address
+        dev_reg = dr.async_get(hass)
+        for mac in call.data.get("mac_address", []):
+            device = dev_reg.async_get_device(
+                connections={(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+            )
+            if device is None:
+                raise ServiceValidationError(f"No device found with MAC address {mac}")
+            device_ids.append(device.id)
 
         # Not loaded (e.g. during a restart or reload): report every device as
         # inactive instead of failing. A deep sleep automation can then still
@@ -226,7 +236,10 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
         devices = {}
         for device_id in device_ids:
-            is_pending = device_id in pending
+            # Also count project installs still waiting to be queued
+            is_pending = device_id in pending or device_id in hass.data[DOMAIN].get(
+                "pending_project_installs", {}
+            )
             is_running = device_id in running_ids
             devices[device_id] = {
                 "pending": is_pending,
@@ -240,9 +253,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         "get_device_status",
         _handle_get_device_status,
-        schema=vol.Schema({
-            vol.Required("device_id"): vol.All(cv.ensure_list, [cv.string]),
-        }),
+        schema=vol.All(
+            vol.Schema({
+                vol.Optional("device_id"): vol.All(cv.ensure_list, [cv.string]),
+                vol.Optional("mac_address"): vol.All(cv.ensure_list, [cv.string]),
+            }),
+            cv.has_at_least_one_key("device_id", "mac_address"),
+        ),
         supports_response=SupportsResponse.ONLY,
     )
 
