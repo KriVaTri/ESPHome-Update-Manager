@@ -71,7 +71,6 @@ A custom Home Assistant integration that provides a dedicated panel and lovelace
 - **Modern look** - Dark tinted buttons with network icons for the online state, plus a light variant for light themes
 - **Resilient queue** - If a device fails, the queue continues with the next device
 - **Add while running** - Add more devices to a running update queue with their **Update** or **Install** button; automatic installs are added to it too
-- **Modified detection** - with ESPHome Device Builder, devices whose YAML was changed but not yet installed show an amber **Modified** button. They are never installed automatically. Changes appear within about a minute (up to two minutes right after a flash); use the refresh button to check immediately. Note that updates, including automatic ones, always compile the current YAML, so unfinished edits are included.
 - **Cancel anytime** - Cancel running updates at any time; remaining devices are marked as cancelled
 - **Granular build services** - Trigger individual `clean_build_files`, `compile`, or `upload` operations via service calls for use in scripts and automations
 
@@ -309,7 +308,7 @@ Devices that are offline (e.g., deep sleep devices) when you trigger a Force Ins
 - If an update queue is already running when a pending device comes online, the device is added to the end of it. While a clean, compile or upload task is running, the integration retries every 60 seconds
 - Pending state is independent from auto-update - pending devices are always force installed, even when auto-update is disabled
 
-> **Tip:** Combine pending force install with the [Deep sleep devices](#deep-sleep-devices) automation to fully automate firmware updates for battery-powered devices.
+> **Tip:** Combine pending force install with one of the [Deep sleep devices](#deep-sleep-devices) methods to fully automate firmware updates for battery-powered devices.
 
 #### Via service: ESPHome Yaml Force Install
 
@@ -642,8 +641,8 @@ Each log includes:
 - Details per device including status, version (from → to), start time, finish time, and any error messages
 
 Logs are stored at:
-- Current log: `config/esphome-update-manager/update_log.txt`
-- Backups: `config/esphome-update-manager/log-backups/`
+- Current log: `config/esphome_update_manager/update_log.txt`
+- Backups: `config/esphome_update_manager/log-backups/`
 
 A new backup is created automatically after each update batch completes. The number of backups kept can be configured in the integration settings (set to 0 to disable backups).
 
@@ -661,9 +660,24 @@ Clicking the link opens the panel and automatically displays the latest update l
 
 ## Deep sleep devices
 
-By combining the integration with a small Home Assistant automation, firmware updates and force installs can be fully automated for these devices: the next time they wake up they will be flashed and put back to sleep automatically, respecting the awake window configured in the automation.
+Firmware updates and force installs can be fully automated for deep sleep devices: the next time they wake up they are flashed and go back to sleep automatically.
 
-### Requirements per device
+There are **two ways** to set this up:
+
+| | [Method 1: Home Assistant automation](#method-1-home-assistant-automation) | [Method 2: Device checks by itself (ESPHome YAML)](#method-2-device-checks-by-itself-esphome-yaml) |
+|---|---|---|
+| Who puts the device to sleep | Home Assistant, by pressing a button | The device itself |
+| Setup | One automation listing all devices | A script in each device's YAML |
+| `run_duration` in `deep_sleep` | Must **not** be set | Recommended, as a fallback |
+| ESPHome version | Any | 2025.12.0 or newer |
+| Home Assistant version | 2025.1.0 or newer | 2025.11.0 or newer |
+
+> [!IMPORTANT]
+> The two methods are **not compatible with each other on the same device**. Choose one method per device. If you switch a device to method 2, remove it from the automation of method 1. Different devices can use different methods.
+
+### Method 1: Home Assistant automation
+
+#### Requirements per device
 
 Each deep sleep device must expose:
 
@@ -693,7 +707,7 @@ Each deep sleep device must expose:
 
 > **Note:** Without a status binary sensor, the automation cannot reliably detect when the device is back online after the OTA reboot, and the deep sleep button will not be pressed.
 
-### Automation
+#### Automation
 
 This single automation handles **all** deep sleep devices simultaneously.
 
@@ -840,6 +854,93 @@ actions:
 - If the device wakes and a force-install is pending → the install is performed; after reboot, return to deep sleep after the time configured in the automation.
 - When the update or install fails -> return to deep sleep after the time configured in the automation.
 
+### Method 2: Device checks by itself (ESPHome YAML)
+
+On every wake-up the device asks the integration whether something is waiting for it. If so, it stays awake until the install is done; if not, it goes back to sleep. No automation or list of devices is needed.
+
+This works for pending force installs and, with auto install enabled, for firmware and project version updates.
+
+#### Requirements
+
+- Home Assistant **2025.11.0** or newer
+- ESPHome **2025.12.0** or newer
+- ESPHome Update Manager **1.12.7** or newer
+- A status binary sensor (see method 1)
+- The device must be allowed to perform actions: **Settings → Devices & services → ESPHome**, click the cog next to the device and enable **Allow the device to perform Home Assistant actions**. This is needed for each device
+
+#### YAML
+
+Add this to the configuration of the device. It is the same for every device, so it can be used as a package: the device identifies itself by its MAC address.
+
+```yaml
+substitutions:
+  awake_time: 10s      # how long the device stays awake, minimum 10s
+
+binary_sensor:
+  - platform: status
+    name: "Status"
+
+esphome:
+  # keep your existing settings here
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: check_updates
+
+deep_sleep:
+  id: deep_sleep_control
+  run_duration: 2min   # safety net, keep at least 30s longer than awake_time
+  sleep_duration: 60min
+
+script:
+  - id: check_updates
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            api.connected:
+          timeout: 30s
+      - delay: ${awake_time}
+      - homeassistant.action:
+          action: esphome_update_manager.get_device_status
+          data:
+            mac_address: !lambda |-
+              char mac[18];
+              return std::string(get_mac_address_pretty_into_buffer(mac));
+          capture_response: true
+          response_template: "{{ 'yes' if response.devices.values() | selectattr('active') | list else 'no' }}"
+          on_success:
+            - lambda: |-
+                if (response["response"] == "yes") {
+                  ESP_LOGI("update_check", "Update waiting: staying awake");
+                } else {
+                  ESP_LOGI("update_check", "No update waiting: going to sleep");
+                }
+            - if:
+                condition:
+                  lambda: 'return response["response"] == "yes";'
+                then:
+                  - deep_sleep.prevent: deep_sleep_control
+                  - delay: 10s
+                  - script.execute: check_updates
+                else:
+                  - deep_sleep.allow: deep_sleep_control
+                  - deep_sleep.enter: deep_sleep_control
+          on_error:
+            - lambda: 'ESP_LOGW("update_check", "Update check failed: %s (going to sleep)", error.c_str());'
+            - deep_sleep.allow: deep_sleep_control
+            - deep_sleep.enter: deep_sleep_control
+```
+
+#### How it works
+
+- **`awake_time`** is how long the device stays awake before it asks whether an update is waiting. Increase it if the device needs more time for its own tasks, for example taking measurements.
+- **`run_duration`** is only a safety net for when the device gets no reply, so it does not stay awake forever. It does not need to cover an install: once the device knows an update is waiting, it stays awake until it is done.
+- Keep the `script.execute` line in the `then:` part. It repeats the check, so the device also goes back to sleep when an install fails.
+
+> [!IMPORTANT]
+> Without the permission to perform actions, Home Assistant rejects the request without replying. The device then stays awake until `run_duration` expires, and an install fails if it takes longer than that. Home Assistant reports this under **Settings → Repairs**.
+
 ## Error handling
 
 The integration handles various failure scenarios gracefully:
@@ -921,11 +1022,16 @@ The integration handles various failure scenarios gracefully:
 - While a clean, compile or upload task is running, pending installs are retried every 60 seconds
 - Check Home Assistant logs for `esphome_update_manager` entries
 
-### Deep sleep automation does not put devices back to sleep
+### Deep sleep automation does not put devices back to sleep (method 1)
 - Verify the device has a button entity whose entity_id contains `deep_sleep`, `deepsleep`, or whose friendly name contains `sleep`
 - Verify the device's deep sleep block in YAML does **not** set `run_duration` (otherwise the device sleeps before the button is pressed)
 - Check the automation traces (Settings → Automations → Deep sleep after wake-up or update → Traces) to see which path was taken
 - Confirm the `esphome_update_manager_finished` event contains entries with `is_force_install: true` (Developer Tools → Events → listen)
+
+### Device stays awake for the full run_duration (method 2)
+- Check that **Allow the device to perform Home Assistant actions** is enabled for the device (see **Settings → Repairs**)
+- Check that Home Assistant is reachable from the device
+- The device log shows the result of each check with the tag `update_check`; no such line means there was no reply
 
 ### External dashboard not connecting
 - Verify the URL is correct and accessible from Home Assistant (e.g., `http://192.168.1.100:6052`)
