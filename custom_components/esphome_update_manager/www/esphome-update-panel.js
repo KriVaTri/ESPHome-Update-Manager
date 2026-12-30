@@ -101,6 +101,7 @@ class ESPHomeUpdatePanel extends LitElement {
 
   connectedCallback() {
     super.connectedCallback();
+    this.constructor.connectedCount = (this.constructor.connectedCount || 0) + 1;
     this._loadDevices();
     this._loadAddonInfo();
     this._loadAutoUpdateSettings();
@@ -153,6 +154,7 @@ class ESPHomeUpdatePanel extends LitElement {
 
   disconnectedCallback() {
     super.disconnectedCallback();
+    this.constructor.connectedCount -= 1;
     this._stopEnablingPoll();
     for (const [, info] of this._pendingEnables) {
       if (info.timeoutId) clearTimeout(info.timeoutId);
@@ -2605,19 +2607,28 @@ if (!customElements.get("esphome-update-panel")) {
   );
 })();
 
+// Older Home Assistant versions remove a custom panel after 5 minutes in a
+// hidden tab and do not rebuild it, leaving a blank screen. Reload only in that
+// case: on our own page, when the panel did not come back.
 (function() {
-  let lastActiveTime = Date.now();
-  const INACTIVE_THRESHOLD = 300000;
+  let hiddenSince = null;
+  const SUSPEND_THRESHOLD = 300000; // 5 minutes, same as Home Assistant
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      lastActiveTime = Date.now();
+      hiddenSince = Date.now();
+      return;
     }
-    if (document.visibilityState === 'visible') {
-      const inactiveTime = Date.now() - lastActiveTime;
-      if (inactiveTime > INACTIVE_THRESHOLD) {
+    if (hiddenSince === null || Date.now() - hiddenSince < SUSPEND_THRESHOLD) return;
+
+    // Give Home Assistant a moment to restore the panel
+    setTimeout(() => {
+      const onPanelPage = window.location.pathname.startsWith("/esphome-update-manager");
+      const panel = customElements.get("esphome-update-panel");
+      if (onPanelPage && !panel.connectedCount) {
         location.reload();
       }
-    }
+    }, 1000);
   });
 })();
 
