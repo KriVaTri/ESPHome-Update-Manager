@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
-from homeassistant.components.update import DOMAIN as UPDATE_DOMAIN, ATTR_IN_PROGRESS
+from homeassistant.components.update import DOMAIN as UPDATE_DOMAIN
 
 from .const import (
     DOMAIN,
@@ -894,7 +894,7 @@ class UpdateQueue:
             state = self.hass.states.get(entity_id)
             if state is None or state.state == "unavailable":
                 return False
-            in_progress = state.attributes.get(ATTR_IN_PROGRESS, False)
+            in_progress = state.attributes.get("in_progress", False)
             if in_progress:
                 return True
             if state.state == "off":
@@ -944,7 +944,7 @@ class UpdateQueue:
             if unavailable_since is not None:
                 unavailable_since = None
 
-            in_progress = state.attributes.get(ATTR_IN_PROGRESS, False)
+            in_progress = state.attributes.get("in_progress", False)
             if in_progress and not saw_in_progress:
                 saw_in_progress = True
 
