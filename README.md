@@ -265,7 +265,7 @@ The panel shows all ESPHome devices with:
 1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"></picture> in the toolbar to enter Firmware Update mode
 2. Select devices using the checkboxes (or the select-all checkbox in the toolbar)
 3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" height="26" width="150" alt="Firmware Update (n)" align="absmiddle"></picture>
-4. Devices are updated sequentially. Offline devices with an update can be selected too: they are added to the pending list (see [Pending installs for offline devices](#pending-installs-for-offline-devices))
+4. Devices are updated sequentially. Offline devices with an update can be selected too: they are added to the pending list. Devices that are already pending are pre-selected; uncheck them to remove them from the list (see [Pending installs for offline devices](#pending-installs-for-offline-devices))
 5. Follow the progress in the **TASKS** popup
 6. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"></picture> to stop the queue at any time
 
@@ -304,7 +304,7 @@ Devices end up on the pending list through Force Install, through Firmware Updat
 **How it works:**
 
 1. Select one or more offline devices in Force Install mode (or pass them to the `esphome_update_manager.force_install` service) and confirm (Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture>)
-2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode again - pending devices appear pre-selected - uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
+2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode (or UPD mode for devices with an update) again - pending devices appear pre-selected - uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
 3. When a pending device comes online (status sensor goes `on` or ESPHome native API reconnects), the integration waits a short debounce window of ~15 seconds so multiple devices waking up at the same time can be batched
 4. Once ready, the install starts automatically for all online pending devices in a single batch. Pre-built firmware is only uploaded; otherwise the device is compiled and uploaded
 5. After the force install completes, the device is removed from the pending list - regardless of success or failure
@@ -312,7 +312,9 @@ Devices end up on the pending list through Force Install, through Firmware Updat
 **Pre-compiled firmware:**
 - The firmware is built as soon as the device is put on the pending list
 - It is built again after a YAML change or an ESPHome update; this is checked about once a minute, or immediately with the ↻ refresh button
-- If the build fails, the device stays <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture>. It is not retried until the YAML or ESPHome changes (or Home Assistant restarts), and the device is compiled again when it comes online
+- If the build fails, the device stays <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture>. It is retried after a YAML change, an ESPHome update or a Home Assistant restart, and the device is compiled again when it comes online
+- Cancel stops the queued builds, but the ESPHome builder may still finish the one that was running
+- To build missing firmware again (after a failed or cancelled build), press the ↻ refresh button, or confirm your selection in Firmware Update or Force Install mode
 - If uploading the pre-built firmware fails (for example because the build files were cleaned), a full install follows automatically
 - With a dashboard that does not report a configuration hash, the device stays <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> and is compiled again when it comes online
 
