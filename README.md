@@ -4,7 +4,9 @@
 
 ESPHome device update manager for Home Assistant.
 
-A custom Home Assistant integration that provides a dedicated panel and lovelace card for managing ESPHome firmware updates across all your ESPHome devices.
+A Home Assistant custom integration that complements ESPHome Device Builder by automating firmware updates. New firmware or project versions can be installed automatically, including on offline and deep sleep devices, and you can follow and manage all updates from a dedicated panel and dashboard card.
+
+> **Note:** This integration was created to fill gaps in ESPHome Device Builder. Some of its features, such as queued updates for offline devices, have since been added to the Builder itself. The integration focuses on what you can automate on top of it.
 
 ## Overview Panel
 
