@@ -28,7 +28,7 @@ A Home Assistant custom integration that complements ESPHome Device Builder by a
   - [Batch updates](#batch-updates)
   - [Force Install](#force-install)
     - [Via frontend](#via-frontend)
-    - [Pending force install for offline devices](#pending-force-install-for-offline-devices)
+    - [Pending installs for offline devices](#pending-installs-for-offline-devices)
     - [Via service](#via-service-esphome-yaml-force-install)
     - [Project version auto-install](#project-version-auto-install)
   - [Exclude devices from auto-install](#exclude-devices-from-auto-install)
@@ -57,6 +57,7 @@ A Home Assistant custom integration that complements ESPHome Device Builder by a
 - **Individual updates** - Update a single device directly from the panel
 - **Force Install** - Recompile and upload via the ESPHome dashboard, even when no update is available. Also used for project version updates
 - **Pending Force Install for offline devices** - Queue offline (e.g. deep sleep) devices for force install; they are automatically installed as soon as they come online
+- **Pre-compile for offline devices** - Firmware for pending devices is built in advance, so only the OTA upload is left when they come online; it is rebuilt after a YAML change or an ESPHome update
 - **Auto-install** - automatically start updates when new firmware or a new project version becomes available
 - **Manual refresh** - refresh button and service to re-check project versions, YAML changes, dashboards, and pending devices on demand or from automations
 - **Enable firmware entities** - Disabled firmware update entities can be enabled directly from the panel
@@ -217,7 +218,7 @@ Once a mode is active, the toolbar switches to a confirm/cancel view:
 
 | Button&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | State | Description |
 |--------|-------|-------------|
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" width="185" height="32" alt="Firmware Update (n)"></picture> | Update mode | Starts the update queue for the selected devices. Click with 0 selected to exit the mode. |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" width="185" height="32" alt="Firmware Update (n)"></picture> | Update mode | Starts the update queue for the selected devices; offline devices are added to the pending list. Click with 0 selected to exit the mode. |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" width="175" height="32" alt="Force Install (n)"></picture> | Force Install mode | Starts force install for the selected devices, or saves the pending list when only offline devices are selected. Click with 0 selected to exit the mode. |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-save-excluded.svg" width="175" height="32" alt="Save Excluded (n)"></picture> | Exclude mode | Saves the current selection as excluded devices. Saving with 0 selected clears the exclude list. |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" width="45" height="32" alt="Exit mode"></picture> | Any mode active | Exits the current mode without applying changes |
@@ -255,7 +256,7 @@ The panel shows all ESPHome devices with:
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-installing.svg" width="126" height="32" alt="Installing…"></picture> | Force install is in progress |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-compiling.svg" width="133" height="32" alt="Compiling…"></picture> | Compiling only is in progress |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-uploading.svg" width="133" height="32" alt="Uploading…"></picture> | Uploading only is in progress |
-| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"></picture> | Device is queued for force install - will start automatically when device comes online |
+| <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="110" height="32" alt="Pending"></picture> | Device is queued for installation when it comes online. Its firmware is built in advance, so usually only the upload is left |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-offline.svg" width="110" height="32" alt="Offline"></picture> | Device is not reachable |
 | <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-unavailable.svg" width="111" height="32" alt="Unavailable"></picture> | Firmware entity is unavailable (or external dashboard offline) |
 
@@ -264,11 +265,13 @@ The panel shows all ESPHome devices with:
 1. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-upd.svg" width="41" height="26" alt="UPD" align="absmiddle"></picture> in the toolbar to enter Firmware Update mode
 2. Select devices using the checkboxes (or the select-all checkbox in the toolbar)
 3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-firmware-update.svg" height="26" width="150" alt="Firmware Update (n)" align="absmiddle"></picture>
-4. Devices are updated sequentially
+4. Devices are updated sequentially. Offline devices with an update can be selected too: they are added to the pending list (see [Pending installs for offline devices](#pending-installs-for-offline-devices))
 5. Follow the progress in the **TASKS** popup
 6. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-cancel.svg" height="26" width="76" alt="Cancel" align="absmiddle"></picture> to stop the queue at any time
 
-While updates are running, you can still click **Update** or **Install** on another device. It is added to the end of the queue. Automatic firmware and project updates and pending force installs are added the same way. This is not possible while a clean, compile or upload task is running.
+While updates are running, you can still click **Update** or **Install** on another device. It is added to the end of the queue. Automatic firmware and project updates and pending force installs are added the same way. This is not possible while a clean, compile or upload service task is running.
+
+While anything is running, the toolbar shows **Cancel** and **Running…** in place of the mode buttons. The device buttons and **TASKS** show what is happening per device.
 
 ### Force Install
 
@@ -286,29 +289,40 @@ Force Install recompiles the firmware via the ESPHome dashboard and uploads it v
 2. Select one or more devices using the checkboxes (or click the **Select all** checkbox in the toolbar)
 3. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to start
 4. **Online devices** are recompiled and uploaded immediately, sequentially
-5. **Offline devices** are added to the **Pending** list and will be force installed automatically as soon as they come online (see [Pending force install for offline devices](#pending-force-install-for-offline-devices))
+5. **Offline devices** are added to the **Pending** list and will be force installed automatically as soon as they come online (see [Pending installs for offline devices](#pending-installs-for-offline-devices))
 6. Progress and results are shown in real-time in the TASKS popup, just like a regular update
 7. Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-exit-mode.svg" height="26" width="37" alt="Exit mode" align="absmiddle"></picture> to exit Force Install mode without starting
 
 > Force Install always recompiles the firmware, even if nothing has changed.
 
-#### Pending force install for offline devices
+#### Pending installs for offline devices
 
-Devices that are offline (e.g., deep sleep devices) when you trigger a Force Install are not skipped - they are added to a persistent **pending list**. The integration watches for these devices to come online and automatically starts the force install at that moment.
+Devices that are offline (e.g., deep sleep devices) when you trigger a Force Install are not skipped - they are added to a persistent **pending list**. The integration builds their firmware right away, watches for these devices to come online and then installs it.
+
+Devices end up on the pending list through Force Install, through Firmware Update mode (offline devices with an update) or through [Auto install](#auto-install).
 
 **How it works:**
 
 1. Select one or more offline devices in Force Install mode (or pass them to the `esphome_update_manager.force_install` service) and confirm (Click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture>)
 2. Each offline device is shown with the <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> label in the panel. To remove a device from the pending list, enter <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-frc.svg" width="41" height="26" alt="FRC" align="absmiddle"></picture> mode again - pending devices appear pre-selected - uncheck them and click <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/btn-force-install.svg" height="26" width="142" alt="Force Install (n)" align="absmiddle"></picture> to confirm.
 3. When a pending device comes online (status sensor goes `on` or ESPHome native API reconnects), the integration waits a short debounce window of ~15 seconds so multiple devices waking up at the same time can be batched
-4. Once ready, the force install starts automatically for all online pending devices in a single batch
+4. Once ready, the install starts automatically for all online pending devices in a single batch. Pre-built firmware is only uploaded; otherwise the device is compiled and uploaded
 5. After the force install completes, the device is removed from the pending list - regardless of success or failure
+
+**Pre-compiled firmware:**
+- The firmware is built as soon as the device is put on the pending list
+- It is built again after a YAML change or an ESPHome update; this is checked about once a minute, or immediately with the ↻ refresh button
+- If the build fails, the device stays <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture>. It is not retried until the YAML or ESPHome changes (or Home Assistant restarts), and the device is compiled again when it comes online
+- If uploading the pre-built firmware fails (for example because the build files were cleaned), a full install follows automatically
+- With a dashboard that does not report a configuration hash, the device stays <picture><img src="https://raw.githubusercontent.com/KriVaTri/ESPHome-Update-Manager/main/docs/buttons/dev-pending.svg" width="89" height="26" alt="Pending" align="absmiddle"></picture> and is compiled again when it comes online
 
 **Properties:**
 - The pending list is persisted across Home Assistant restarts
 - A pending device that is removed from Home Assistant is automatically cleaned up
 - If an update queue is already running when a pending device comes online, the device is added to the end of it. While a clean, compile or upload task is running, the integration retries every 60 seconds
-- Pending state is independent from auto-update - pending devices are always force installed, even when auto-update is disabled
+- Devices you added yourself are independent from auto install: they are installed even when auto install is disabled. Devices added by auto install are removed again when you disable it, exclude the device or change the scope so it no longer applies
+- A device that was added by auto install comes back if you only uncheck it in Force Install mode - exclude it instead
+- An update skipped in Home Assistant is not recognised for offline devices - exclude the device instead
 
 > **Tip:** Combine pending force install with one of the [Deep sleep devices](#deep-sleep-devices) methods to fully automate firmware updates for battery-powered devices.
 
@@ -388,7 +402,7 @@ In the Auto install bar you can choose **what** the integration should install a
 
 **Online vs offline devices:**
 - **Online devices** with a project bump are installed automatically (if scope allows it) or can be installed manually via the **Install** button
-- **Offline devices** with a project bump are shown in the panel with their new version visible - they are not auto-installed until they come back online
+- **Offline devices** with a project bump are shown in the panel with their new version visible. With a matching scope they are added to the [pending list](#pending-installs-for-offline-devices)
 
 **Requirements for project version check:**
 - The device YAML must contain a `project` block with a `version` field:
@@ -444,7 +458,9 @@ When enabled, the integration monitors all ESPHome device update entities and pr
 - An external dashboard coming online with pending updates
 - Settings changes (enabling auto install or changing scope re-evaluates all devices)
 
-The "Stop VS Code Server" setting is respected for every auto install.
+Offline devices with an update or project bump (matching the scope) are added to the [pending list](#pending-installs-for-offline-devices), so their firmware is built before they wake up.
+
+The "Stop VS Code Server" setting is respected for every auto install, including these builds.
 
 > **Note:** Excluded devices (see [Exclude devices from auto-install](#exclude-devices-from-auto-install)) are always skipped by auto install, even when they have an update available.
 
@@ -531,23 +547,10 @@ In addition to `start_updates` and `force_install`, the integration provides thr
 
 | Use case | Workflow |
 |----------|----------|
-| Pre-compile before a sleep window | `compile` ahead of time, then `upload` the moment the device wakes |
 | Recover from a corrupted build | `clean_build_files` followed by `compile` |
 | Batch OTA during a maintenance window | `compile` all devices overnight, then `upload` later |
 
-**Example automation - pre-compile before a sleeping sensor wakes up:**
-
-```yaml
-alias: Pre-compile sleeping sensor
-triggers:
-  - trigger: time
-    at: "06:55:00"
-actions:
-  - action: esphome_update_manager.compile
-    data:
-      device_id: "abc123def456"
-  # Device wakes around 07:00 - OTA upload is now instant
-```
+> For sleeping devices you don't need these services: firmware for [pending devices](#pending-installs-for-offline-devices) is built automatically.
 
 **Example automation - clean all devices weekly:**
 
@@ -598,7 +601,7 @@ sequence:
     timeout: "00:10:00"
 ```
 
-> **Note:** Only one operation can run at a time - if the update queue is already busy when you call one of these services, the call fails with an error. Wait for the current operation to finish, or chain them sequentially as shown above.
+> **Note:** Only one operation can run at a time - if the update queue is already busy (including an automatic build for a pending device) when you call one of these services, the call fails with an error. Wait for the current operation to finish, or chain them sequentially as shown above.
 
 ### VS Code Server add-on
 
@@ -662,7 +665,7 @@ Clicking the link opens the panel and automatically displays the latest update l
 
 ## Deep sleep devices
 
-Firmware updates and force installs can be fully automated for deep sleep devices: the next time they wake up they are flashed and go back to sleep automatically.
+Firmware updates and force installs can be fully automated for deep sleep devices: the next time they wake up they are flashed and go back to sleep automatically. Because the firmware is [built in advance](#pending-installs-for-offline-devices), they only have to stay awake for the upload.
 
 There are **two ways** to set this up:
 
@@ -1002,7 +1005,7 @@ The integration handles various failure scenarios gracefully:
 
 ### Auto-install does not trigger
 - Ensure the "Auto install trigger" checkbox is enabled
-- Auto-install only triggers on state transitions (e.g., device coming online), not when already in "update available" state
+- For online devices, auto install triggers on state transitions (e.g., device coming online), not when already in "update available" state. Offline devices with an update are added to the pending list within about a minute
 - Check Home Assistant logs for `esphome_update_manager` entries
 
 ### Project version auto-install does not trigger
