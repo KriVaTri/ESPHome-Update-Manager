@@ -4192,6 +4192,12 @@ async def ws_refresh_project_versions(hass, connection, msg):
     # Notify frontend so device list re-renders
     hass.bus.async_fire("esphome_update_manager_devices_updated")
 
+    # A manual refresh also retries builds that failed or were cancelled
+    pending = hass.data[DOMAIN].get("settings", {}).get("pending_force_installs", {})
+    missing = [d for d, e in pending.items() if not _is_firmware_ready(hass, d, e)]
+    if missing:
+        hass.async_create_task(_precompile_pending(hass, missing))
+
     # Apply right away instead of waiting for the next periodic round
     _sync_auto_pending(hass)
     hass.async_create_task(_recompile_outdated_pending(hass))
