@@ -852,7 +852,18 @@ class ESPHomeUpdatePanel extends LitElement {
       this.requestUpdate();
       return;
     }
+    // Offline devices are added to the pending list, after the online ones
+    const offline = this._mergedDevices().filter(
+      (d) => this.selected.has(d.entity_id) && d.online === false && d.device_id
+    );
+    offline.forEach((d) => this.selected.delete(d.entity_id));
     const ids = [...this.selected];
+    if (ids.length === 0) {
+      this._updateMode = false;
+      this.requestUpdate();
+      await this._addPendingUpdates(offline);
+      return;
+    }
     try {
       const versionInfo = {};
       ids.forEach(id => {
@@ -888,6 +899,22 @@ class ESPHomeUpdatePanel extends LitElement {
       });
       this._updatingIds = new Map(this._updatingIds);
       this.requestUpdate();
+    }
+    await this._addPendingUpdates(offline);
+  }
+
+  async _addPendingUpdates(devices) {
+    if (devices.length === 0) return;
+    try {
+      await this.hass.callWS({
+        type: "esphome_update_manager/add_pending_force_install",
+        device_ids: devices.map((d) => d.device_id),
+      });
+      await this._loadDevices();
+    } catch (e) {
+      devices.forEach((d) => {
+        this._addLocalResult(d.entity_id, "failed", "Adding to pending failed: " + String(e?.message || e));
+      });
     }
   }
 
@@ -1160,27 +1187,14 @@ class ESPHomeUpdatePanel extends LitElement {
       case "starting_addon": return `Starting ${this._addonName || "add-on"}…`;
     }
 
-    // Operation-specific status text
-    switch (this._operation) {
-      case "clean":    return "Cleaning build files…";
-      case "compile":  return "Compiling…";
-      case "upload":   return "Uploading…";
-      case "force_install":
-      default:
-        // operation is "force_install" server-side for BOTH real force installs
-        // and regular updates (the queue uses the force_install flow for both),
-        // so we can't distinguish on operation alone. Use the intent flag, which
-        // is set before the WS call in the force-install / project-bump flows and
-        // reconstructed on resume in _restoreUpdatingState(). Regular updates
-        // never set it, so they correctly show "Updating…".
-        return this._isForceInstallRun ? "Compiling and uploading…" : "Updating…";
-    }
+    // Per-device details are shown on the row buttons and under TASKS
+    return "Running…";
   }
 
   _resultStatusLabel(r) {
     const op = this.running ? this._operation : this._resultsOperation;
     let kind;
-    switch (op) {
+    switch (r.mode || op) {
       case "clean":   kind = "clean"; break;
       case "compile": kind = "compile"; break;
       case "upload":  kind = "upload"; break;
@@ -1203,17 +1217,25 @@ class ESPHomeUpdatePanel extends LitElement {
     const isForceInstalling = this._forceInstallingIds.has(d.entity_id);
     if (isForceInstalling) {
       // Operation-specific button label when device is being processed
+      const task = (this.results || []).find((r) =>
+        r.device_id && r.device_id === d.device_id && (r.status === "running" || r.status === "queued"));
+      const op = task?.mode || this._operation;
       let label = "Installing…";
-      if (this._operation === "clean") label = "Cleaning…";
-      else if (this._operation === "compile") label = "Compiling…";
-      else if (this._operation === "upload") label = "Uploading…";
+      if (op === "clean") label = "Cleaning…";
+      else if (op === "compile") label = "Compiling…";
+      else if (op === "upload") label = "Uploading…";
       return { label, cls: "btn-updating", disabled: true, action: null, spinner: true };
     }
     // No adding during clean/compile/upload, cancelling or the add-on restart
     const busy = this.running && (
       this._operation !== "force_install" || this._cancelling || this._phase === "starting_addon"
     );
-    if (d.pending_force_install) return { label: "Pending", cls: "btn-offline", disabled: true, action: null, spinner: false };
+    if (d.pending_force_install) return {
+      label: "Pending", cls: "btn-offline", disabled: true, action: null, spinner: false,
+      title: d.firmware_ready
+        ? "Firmware is built — it will be uploaded when the device comes online."
+        : "Will be compiled and installed when the device comes online.",
+    };
     const isUpdating = this._isUpdatingPending(d.entity_id) || d.in_progress;
     if (isUpdating) return { label: "Updating…", cls: "btn-updating", disabled: true, action: null, spinner: true };
     if (d.online === false) return { label: "Offline", cls: "btn-offline", disabled: true, action: null, spinner: false };
@@ -1264,13 +1286,16 @@ class ESPHomeUpdatePanel extends LitElement {
   }
 
   _canSelect(d) {
+    // Offline devices can be selected too: they are queued as pending
+    if (d.online === false) {
+      return d.update_available && !d.excluded && !d.pending_force_install && d.device_id && d.entity_id;
+    }
     return (
       d.update_available &&
       !d.excluded &&
       !d.firmware_disabled &&
       !d.firmware_unavailable &&
       !d.enabling &&
-      d.online !== false &&
       !this._isUpdatingPending(d.entity_id) &&
       !d.in_progress &&
       d.entity_id
