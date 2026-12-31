@@ -477,6 +477,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _LOGGER.debug("Periodic local dashboard refresh failed: %s", err)
         hass.bus.async_fire("esphome_update_manager_devices_updated")
 
+        # After the refresh, so a YAML edit is seen right away
+        _sync_auto_pending(hass)
+        await _recompile_outdated_pending(hass)
+
     @callback
     def _periodic_device_refresh(_now) -> None:
         """Periodic tasks:
@@ -582,10 +586,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             # below, regardless of whether it came from auto-update or a force
             # install — either way the device is no longer stuck.
             if status == "failed":
-                if not is_force_install:
+                # Installs added by auto install count too, or they keep retrying
+                if not is_force_install or (
+                    r.get("mode") != "compile"
+                    and device_id in hass.data[DOMAIN].get("settings", {}).get("auto_pending", {})
+                ):
                     failed_devices[device_id] = True
                     _LOGGER.debug("Added %s to failed devices - requires manual update", device_id)
-            elif status == "success" and device_id in failed_devices:
+            elif (
+                status == "success"
+                and r.get("mode") != "compile"
+                and device_id in failed_devices
+            ):
                 failed_devices.pop(device_id, None)
                 _LOGGER.debug("Removed %s from failed devices - update succeeded", device_id)
 
@@ -611,20 +623,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             did = r.get("device_id")
             if not did:
                 continue
+            # compile and clean install nothing: keep the project bump and
+            # any pending install
+            if (r.get("mode") or operation) not in ("upload", "force_install"):
+                continue
             recent_updates[did] = datetime.now()
-            # Only pop pv_cache when the device was actually flashed
-            # (upload / force_install). compile and clean don't change
-            # what's installed, so the bump is still pending.
-            # And only pop if device is online — if it's still rebooting
-            # offline, popping now hides the "→ new" version in the panel.
-            # The frontend's pv_cache self-validation will pop it
-            # automatically once the device returns with updated sw_version.
-            if (
-                operation in ("upload", "force_install")
-                and _is_device_online(hass, ent_reg_for_cleanup, did) is True
-            ):
+            # Only pop pv_cache if the device is online. If it is still
+            # rebooting, popping now would hide the "→ new" version
+            if _is_device_online(hass, ent_reg_for_cleanup, did) is True:
                 if pv_cache.pop(did, None) is not None:
                     _LOGGER.debug("Cleared project version cache for %s after successful update", did)
+            settings.get("auto_pending", {}).pop(did, None)
             if pending_project.pop(did, None) is not None:
                 _LOGGER.debug("Cleared pending project install for %s after successful update", did)
             if pending_force.pop(did, None) is not None:
@@ -1155,7 +1164,9 @@ async def _write_update_log(
                     "upload": "OTA Upload Only (no compile)",
                     "force_install": "Force Install (compile + OTA)",
                 }
-                type_label = type_labels.get(operation, "Force Install (compile + OTA)")
+                type_label = type_labels.get(
+                    r.get("mode") or operation, "Force Install (compile + OTA)"
+                )
                 lines.append(f"   Type: {type_label}")
             else:
                 lines.append(f"   Type: Firmware Update (OTA)")
@@ -1323,6 +1334,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN].pop("pending_project_install_timer", None)
     hass.data[DOMAIN].pop("pending_force_install_timer", None)
     hass.data[DOMAIN].pop("pending_force_install_retry", None)
+    hass.data[DOMAIN].pop("precompile_tried", None)
     hass.data[DOMAIN].pop("project_version_cache", None)
     hass.data[DOMAIN].pop("project_version_check_running", None)
     hass.data[DOMAIN].pop("recent_successful_updates", None)
@@ -1714,6 +1726,10 @@ async def _check_project_version_update_by_device(hass: HomeAssistant, device_id
         display_name, device_project_version, yaml_version,
     )
 
+    # Already on the pending list, which installs it
+    if device_id in settings.get("pending_force_installs", {}):
+        return
+
     pending = hass.data[DOMAIN].setdefault("pending_project_installs", {})
     pending[device_id] = {
         "entity_id": f"force:{_normalize_device_name(original_name)}",
@@ -1931,6 +1947,9 @@ async def _check_and_start_auto_update(hass: HomeAssistant) -> None:
         if device_id and device_id in failed_devices:
             continue
         if device_id and device_id in excluded_devices:
+            continue
+        # Pending devices are installed by the pending list
+        if device_id in settings.get("pending_force_installs", {}):
             continue
         if queue.is_running and queue.handled(device_id):
             continue
@@ -2173,6 +2192,7 @@ async def async_handle_force_install(hass: HomeAssistant, call: ServiceCall) -> 
             device = dev_reg.async_get(did)
             if not device:
                 continue
+            settings.get("auto_pending", {}).pop(did, None)
             pending[did] = {
                 "name": device.name_by_user or device.name or did,
                 "queued_at": datetime.now().isoformat(),
@@ -2188,6 +2208,7 @@ async def async_handle_force_install(hass: HomeAssistant, call: ServiceCall) -> 
         )
         # In case any are actually already online, trigger a check
         hass.async_create_task(_check_pending_force_installs(hass))
+        hass.async_create_task(_precompile_pending(hass, offline_device_ids))
 
     # If there are no online devices, we are done
     if not online_devices:
@@ -3313,14 +3334,28 @@ def _get_esphome_update_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
                 pv_cache.pop(sid, None)
             hass.bus.async_fire("esphome_update_manager_devices_updated")
 
-    # Flag devices whose YAML changed (never used by auto install)
+    # Flag devices whose YAML changed (never used by auto install), and
+    # pending devices for which the firmware has already been built
     for d in devices:
         d["yaml_modified"] = _is_yaml_modified(
             hass, d.get("device_id"), d.get("is_external", False)
         )
+        d["firmware_ready"] = _is_firmware_ready(
+            hass, d.get("device_id"), pending_force_installs.get(d.get("device_id"))
+        )
 
     devices.sort(key=lambda d: (d["name"] or "").lower())
     return devices
+
+def _is_firmware_ready(hass: HomeAssistant, device_id: str | None, entry: dict | None) -> bool:
+    """Return True if pre-built firmware is waiting for a pending device."""
+    compiled = (entry or {}).get("compiled")
+    if not compiled:
+        return False
+    signature = _get_build_signature(hass, device_id)
+    return bool(signature) and all(
+        compiled.get(key) == value for key, value in signature.items()
+    )
 
 def _is_yaml_modified(hass: HomeAssistant, device_id: str | None, is_external: bool) -> bool:
     """Return True if the YAML differs from the firmware on the device."""
@@ -3365,6 +3400,188 @@ def _is_yaml_modified(hass: HomeAssistant, device_id: str | None, is_external: b
     expected = record.get("expected_config_hash")
     deployed = record.get("deployed_config_hash")
     return bool(expected and deployed and expected != deployed)
+
+def _get_build_signature(hass: HomeAssistant, device_id: str | None) -> dict | None:
+    """Return what identifies a firmware build: YAML hash and ESPHome version.
+
+    None when it can't be determined, so callers do a full install.
+    """
+    device = dr.async_get(hass).async_get(device_id) if device_id else None
+    node_name = _get_esphome_node_name(hass, device) if device else None
+    if not node_name:
+        return None
+    mac_suffix = _get_mac_suffix(device)
+
+    record = None
+    builder_version = None
+    external = hass.data[DOMAIN].get("external_dashboard")
+    if external and external.available:
+        record = _match_device_to_external_dashboard(
+            hass,
+            device.name_by_user or node_name,
+            original_name=node_name,
+            mac_suffix=mac_suffix,
+        )
+        if record:
+            builder_version = _get_external_dashboard_version(hass)
+
+    if not record:
+        filename = _get_local_config_filename(hass, node_name, mac_suffix)
+        manager = hass.data.get("esphome_dashboard_manager")
+        dashboard = manager.async_get() if manager else None
+        records = (dashboard.data or {}) if dashboard else {}
+        record = next(
+            (r for r in records.values() if r.get("configuration") == filename), None
+        )
+        builder_version = _get_local_esphome_builder_version(hass)
+
+    config_hash = record.get("expected_config_hash") if record else None
+    if not config_hash or not builder_version:
+        return None
+    return {"config_hash": config_hash, "builder_version": builder_version}
+
+
+async def _precompile_pending(hass: HomeAssistant, device_ids: list[str]) -> None:
+    """Build firmware for offline pending devices, so only the upload is left.
+
+    Best effort: if this is skipped, the install simply compiles later.
+    """
+    ent_reg = er.async_get(hass)
+    dev_reg = dr.async_get(hass)
+
+    items: list[dict] = []
+    for device_id in device_ids:
+        device = dev_reg.async_get(device_id)
+        if not device or _is_device_online(hass, ent_reg, device_id) is True:
+            continue
+        name = device.name_by_user or device.name or device_id
+        items.append({
+            "entity_id": f"compile:{_normalize_device_name(name)}",
+            "device_id": device_id,
+            "name": name,
+            "from_version": device.sw_version,
+            "to_version": None,
+            "mode": "compile",
+        })
+    if not items:
+        return
+
+    settings = hass.data[DOMAIN].get("settings", {})
+    stop_addon_slug = None
+    if settings.get("stop_addon_during_update", True):
+        addon_info = await async_get_addon_info(hass, VSCODE_ADDON_SLUG)
+        if addon_info and addon_info.get("state") == "started":
+            stop_addon_slug = VSCODE_ADDON_SLUG
+
+    queue: UpdateQueue = hass.data[DOMAIN]["queue"]
+    entity_ids = [d["entity_id"] for d in items]
+    try:
+        if not queue.is_running:
+            queue.start(
+                entity_ids=entity_ids,
+                force_install_devices=items,
+                stop_addon_slug=stop_addon_slug,
+            )
+        elif queue.accepts_additions:
+            queue.append(entity_ids, force_install_devices=items)
+        else:
+            return
+    except RuntimeError as err:
+        _LOGGER.debug("Skipping pre-compile: %s", err)
+        return
+
+    # One attempt per build: a YAML with errors must not compile over and over
+    tried = hass.data[DOMAIN].setdefault("precompile_tried", {})
+    for item in items:
+        tried[item["device_id"]] = _get_build_signature(hass, item["device_id"])
+
+def _sync_auto_pending(hass: HomeAssistant) -> None:
+    """Keep offline devices with an update on the pending list while auto install is on."""
+    settings = hass.data[DOMAIN].get("settings", {})
+    pending: dict = settings.setdefault("pending_force_installs", {})
+    marks: dict = settings.setdefault("auto_pending", {})
+    excluded = hass.data[DOMAIN].get("excluded_devices", {})
+    failed = hass.data[DOMAIN].get("failed_devices", {})
+    enabled = settings.get("auto_update_enabled", False)
+    scope = settings.get("auto_update_scope", "firmware")
+    changed = False
+
+    # Take back what auto install added and no longer covers
+    for device_id, kind in list(marks.items()):
+        if not enabled or device_id in excluded or scope not in (kind, "both"):
+            del marks[device_id]
+            pending.pop(device_id, None)
+            hass.data[DOMAIN].get("precompile_tried", {}).pop(device_id, None)
+            changed = True
+
+    if enabled:
+        # A device being installed or just flashed may look offline and outdated
+        busy = {
+            r["device_id"]
+            for r in hass.data[DOMAIN]["queue"].results
+            if r["status"] in (STATUS_QUEUED, STATUS_RUNNING) and r.get("mode") != "compile"
+        }
+        recent = hass.data[DOMAIN].get("recent_successful_updates", {})
+
+        for d in _get_esphome_update_entities(hass):
+            device_id = d.get("device_id")
+            if (
+                not device_id
+                or d["online"] is not False
+                or not d["update_available"]
+                or device_id in pending
+                or device_id in excluded
+                or device_id in failed
+                or device_id in busy
+                or (device_id in recent and (datetime.now() - recent[device_id]).total_seconds() < 120)
+            ):
+                continue
+            if scope != "project" and not d.get("project_bump_only") and not d["firmware_disabled"]:
+                kind = "firmware"
+            elif scope != "firmware" and d.get("project_bump_pending"):
+                kind = "project"
+            else:
+                continue
+            pending[device_id] = {"name": d["name"], "queued_at": datetime.now().isoformat()}
+            marks[device_id] = kind
+            changed = True
+
+    if changed:
+        store: Store = hass.data[DOMAIN].get("store")
+        if store:
+            hass.async_create_task(store.async_save(settings))
+        hass.bus.async_fire("esphome_update_manager_devices_updated")
+
+
+async def _recompile_outdated_pending(hass: HomeAssistant) -> None:
+    """Rebuild firmware for offline pending devices after a YAML edit or ESPHome update."""
+    settings = hass.data[DOMAIN].get("settings", {})
+    pending: dict = settings.get("pending_force_installs", {})
+    tried: dict = hass.data[DOMAIN].get("precompile_tried", {})
+    ent_reg = er.async_get(hass)
+
+    # A queued or running task will pick up the latest YAML by itself
+    busy = {
+        r["device_id"]
+        for r in hass.data[DOMAIN]["queue"].results
+        if r["status"] in (STATUS_QUEUED, STATUS_RUNNING)
+    }
+
+    outdated: list[str] = []
+    for device_id, entry in pending.items():
+        if device_id in busy or _is_device_online(hass, ent_reg, device_id) is True:
+            continue
+        signature = _get_build_signature(hass, device_id)
+        if (
+            signature
+            and tried.get(device_id) != signature
+            and not _is_firmware_ready(hass, device_id, entry)
+        ):
+            outdated.append(device_id)
+
+    if outdated:
+        await _precompile_pending(hass, outdated)
+
 
 async def _check_api_only_device_transitions(hass: HomeAssistant) -> None:
     """Detect offline→online transitions for ESPHome devices without a
@@ -3417,6 +3634,7 @@ async def _check_api_only_device_transitions(hass: HomeAssistant) -> None:
     for did in list(tracker.keys()):
         if did not in current_ids:
             del tracker[did]
+
 
 async def _check_pending_force_installs(hass: HomeAssistant) -> None:
     """Check pending force installs and trigger them when ready (debounced 15s)."""
@@ -3489,6 +3707,8 @@ def _has_ready_pending_devices(hass: HomeAssistant, pending: dict) -> bool:
 
 async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
     """Execute pending force installs for devices that are ready."""
+    # Drop entries auto install no longer covers before anything is installed
+    _sync_auto_pending(hass)
     settings = hass.data[DOMAIN].get("settings", {})
     pending: dict = settings.get("pending_force_installs", {})
     if not pending:
@@ -3537,6 +3757,14 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
 
         name = device.name_by_user or device.name or device_id
         node_name = _get_esphome_node_name(hass, device) or device.name or name
+        # Only upload if the pre-built firmware still matches the YAML and
+        # the ESPHome version, otherwise do a full install
+        compiled = pending[device_id].get("compiled") or {}
+        signature = _get_build_signature(hass, device_id)
+        upload_only = bool(signature) and all(
+            compiled.get(key) == value for key, value in signature.items()
+        )
+
         ready_devices.append({
             "entity_id": f"force:{_normalize_device_name(node_name)}",
             "device_id": device_id,
@@ -3544,6 +3772,8 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
             "from_version": device.sw_version,
             "to_version": device.sw_version,
             "requeue": True,
+            "mode": "upload" if upload_only else None,
+            "signature": signature if upload_only else None,
         })
         processed_ids.append(device_id)
 
@@ -3598,6 +3828,8 @@ async def _execute_pending_force_installs(hass: HomeAssistant) -> None:
                 "name": d["name"],
                 "queued_at": datetime.now().isoformat(),
             }
+            if d["signature"]:
+                pending[d["device_id"]]["compiled"] = {**d["signature"]}
         settings["pending_force_installs"] = pending
         hass.data[DOMAIN]["settings"] = settings
         if store:
@@ -3916,6 +4148,10 @@ async def ws_set_auto_update_settings(hass, connection, msg):
             if new_scope in ("firmware", "both"):
                 await _check_and_start_auto_update(hass)
 
+    # Apply right away instead of waiting for the next periodic round
+    _sync_auto_pending(hass)
+    hass.async_create_task(_recompile_outdated_pending(hass))
+
     connection.send_result(msg["id"], {"saved": True})
 
 
@@ -3955,6 +4191,10 @@ async def ws_refresh_project_versions(hass, connection, msg):
 
     # Notify frontend so device list re-renders
     hass.bus.async_fire("esphome_update_manager_devices_updated")
+
+    # Apply right away instead of waiting for the next periodic round
+    _sync_auto_pending(hass)
+    hass.async_create_task(_recompile_outdated_pending(hass))
 
     connection.send_result(msg["id"], {"triggered": True})
 
@@ -4098,6 +4338,7 @@ async def ws_add_pending_force_install(hass, connection, msg):
             "name": device.name_by_user or device.name or device_id,
             "queued_at": datetime.now().isoformat(),
         }
+        settings.get("auto_pending", {}).pop(device_id, None)
         added += 1
 
     settings["pending_force_installs"] = pending
@@ -4109,6 +4350,7 @@ async def ws_add_pending_force_install(hass, connection, msg):
     hass.bus.async_fire("esphome_update_manager_devices_updated")
     # Some may already be online → check immediately
     hass.async_create_task(_check_pending_force_installs(hass))
+    hass.async_create_task(_precompile_pending(hass, msg["device_ids"]))
 
     connection.send_result(msg["id"], {"added": added})
 
@@ -4179,6 +4421,11 @@ async def ws_set_excluded_devices(hass, connection, msg):
         
     hass.bus.async_fire("esphome_update_manager_devices_updated")
     _LOGGER.info("Excluded devices list updated: %d device(s)", len(new_excluded))
+
+    # Apply right away instead of waiting for the next periodic round
+    _sync_auto_pending(hass)
+    hass.async_create_task(_recompile_outdated_pending(hass))
+
     connection.send_result(msg["id"], {"count": len(new_excluded)})
 
 # EOF
