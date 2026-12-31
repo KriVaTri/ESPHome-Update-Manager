@@ -847,6 +847,20 @@ class ESPHomeUpdatePanel extends LitElement {
   }
 
   async _startBatchUpdate() {
+    const merged = this._mergedDevices();
+    // Pending devices that were unchecked leave the list
+    const removed = merged.filter(
+      (d) => this._prefilled.has(d.entity_id) && !this.selected.has(d.entity_id)
+    );
+    // Those still checked are on the list already
+    const kept = merged.filter(
+      (d) => d.pending_force_install && this.selected.has(d.entity_id)
+    );
+    kept.forEach((d) => this.selected.delete(d.entity_id));
+    for (const d of removed) await this._removePendingForceInstall(d.device_id);
+    // Build firmware that is still missing, e.g. after a cancel
+    if (kept.length || removed.length) this._refreshProjectVersions();
+
     if (this.selected.size === 0) {
       this._updateMode = false;
       this.requestUpdate();
@@ -1000,7 +1014,13 @@ class ESPHomeUpdatePanel extends LitElement {
     this._updateMode = true;
     this._forceInstallMode = false;
     this._excludeMode = false;
-    this.selected.clear();
+    // Pre-fill selection with pending devices that have an update
+    this.selected = new Set(
+      this._mergedDevices()
+        .filter((d) => d.pending_force_install && this._canSelect(d))
+        .map((d) => d.entity_id)
+    );
+    this._prefilled = new Set(this.selected);
     this.requestUpdate();
   }
 
@@ -1068,6 +1088,9 @@ class ESPHomeUpdatePanel extends LitElement {
         console.error("Failed to remove pending force install:", e);
       }
     }
+
+    // Build firmware that is still missing, e.g. after a cancel
+    this._refreshProjectVersions();
 
     // Step 2: only act on newly selected (not yet pending) devices
     const newSelections = selectedDevices.filter(d => !d.pending_force_install && d.device_id);
@@ -1180,12 +1203,12 @@ class ESPHomeUpdatePanel extends LitElement {
   }
 
   _getStatusText() {
-    if (this._cancelling) return "Cancelling…";
-
     switch (this._phase) {
       case "stopping_addon": return `Stopping ${this._addonName || "add-on"}…`;
       case "starting_addon": return `Starting ${this._addonName || "add-on"}…`;
     }
+
+    if (this._cancelling) return "Cancelling…";
 
     // Per-device details are shown on the row buttons and under TASKS
     return "Running…";
@@ -1288,7 +1311,7 @@ class ESPHomeUpdatePanel extends LitElement {
   _canSelect(d) {
     // Offline devices can be selected too: they are queued as pending
     if (d.online === false) {
-      return d.update_available && !d.excluded && !d.pending_force_install && d.device_id && d.entity_id;
+      return d.update_available && !d.excluded && d.device_id && d.entity_id;
     }
     return (
       d.update_available &&
@@ -2206,6 +2229,7 @@ render() {
     const merged = this._mergedDevices();
     const allResults = this._allResults;
     const selectableCount = merged.filter((d) => this._canSelect(d)).length;
+    const updatableCount = merged.filter((d) => this._canSelect(d) && !d.pending_force_install).length;
     const forceSelectableCount = merged.filter((d) => this._canForceSelect(d)).length;
     const onlineCount = merged.filter((d) => d.online === true).length;
     const offlineCount = merged.filter((d) => d.online === false).length;
@@ -2420,8 +2444,8 @@ render() {
               : (() => {
                   const excludedCount = merged.filter((d) => d.excluded).length;
                   const pendingCount = merged.filter((d) => d.pending_force_install).length;
-                  const updatableStr = selectableCount > 0
-                    ? ` — ${selectableCount} device${selectableCount !== 1 ? "s" : ""} can be updated`
+                  const updatableStr = updatableCount > 0
+                    ? ` — ${updatableCount} device${updatableCount !== 1 ? "s" : ""} can be updated`
                     : " — No updates available";
                   return `${merged.length} devices — ${onlineCount} online, ${offlineCount} offline${unknownCount > 0 ? `, ${unknownCount} unknown` : ""}, ${pendingCount} pending, ${excludedCount} excluded${updatableStr}`;
                 })()
@@ -2471,14 +2495,13 @@ render() {
 
   _renderDevice(d) {
     const btn = this._getDeviceButton(d);
-    const isPending = !!d.pending_force_install;
     const inMode = this._forceInstallMode || this._updateMode || this._excludeMode;
     let canSelect;
     if (this._excludeMode) canSelect = this._canExcludeSelect(d);
     else if (this._forceInstallMode) canSelect = this._canForceSelect(d);
     else canSelect = this._canSelect(d);
     const showCheckbox = inMode && canSelect;
-    const isChecked = (this._forceInstallMode && isPending) || this.selected.has(d.entity_id);
+    const isChecked = this.selected.has(d.entity_id);
     const isOffline = d.online === false;
     const displayName = (this._isMixedSetup && d.is_external)
       ? `${d.name} (ext)`
