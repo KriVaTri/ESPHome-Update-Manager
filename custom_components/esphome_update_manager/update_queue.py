@@ -47,6 +47,8 @@ class DeviceUpdateResult:
         device_id: str | None = None,
         name: str | None = None,
         requeue: bool = False,
+        mode: str | None = None,
+        signature: dict | None = None,
     ) -> None:
         self.entity_id = entity_id
         self.name = name
@@ -59,6 +61,8 @@ class DeviceUpdateResult:
         self.is_force_install: bool = is_force_install
         self.device_id: str | None = device_id
         self.requeue = requeue
+        self.mode = mode
+        self.signature = signature
 
 
 class UpdateQueue:
@@ -107,6 +111,7 @@ class UpdateQueue:
                 "to_version": r.to_version,
                 "is_force_install": r.is_force_install,
                 "device_id": r.device_id,
+                "mode": r.mode,
             }
             for r in self._queue
         ]
@@ -175,6 +180,8 @@ class UpdateQueue:
                     from_version=d.get("from_version"),
                     to_version=d.get("to_version"),
                     requeue=d.get("requeue", False),
+                    mode=d.get("mode"),
+                    signature=d.get("signature"),
                 )
                 for d in force_install_devices
             ]
@@ -204,7 +211,9 @@ class UpdateQueue:
     def handled(self, device_id: str | None) -> bool:
         """Return True if this run already has the device (skipped ones may return)."""
         return bool(device_id) and any(
-            r.device_id == device_id and r.status != STATUS_SKIPPED for r in self._queue
+            r.device_id == device_id and r.status != STATUS_SKIPPED
+            and r.mode != "compile"
+            for r in self._queue
         )
 
     def append(
@@ -219,13 +228,14 @@ class UpdateQueue:
         if self.operation != "force_install":
             raise RuntimeError(f"Cannot add updates while a {self.operation} task is running")
 
+        # A pre-compile and an install for the same device may both be queued
         active = {
-            r.device_id or r.entity_id
+            (r.device_id or r.entity_id, r.mode == "compile")
             for r in self._queue
             if r.status in (STATUS_QUEUED, STATUS_RUNNING)
         }
         for item in self._build_items(entity_ids, version_info, force_install_devices):
-            key = item.device_id or item.entity_id
+            key = (item.device_id or item.entity_id, item.mode == "compile")
             if key in active:
                 continue
             active.add(key)
@@ -327,21 +337,18 @@ class UpdateQueue:
                 # button for this device while other devices are still updating.
                 if item.status == STATUS_SUCCESS and item.device_id:
                     data = self.hass.data[DOMAIN]
-                    recent = data.setdefault("recent_successful_updates", {})
-                    recent[item.device_id] = datetime.now()
 
-                    # Only pop pv_cache when the device was actually flashed
-                    # (upload / force_install). compile and clean don't change
-                    # what's installed on the device, so the project bump is
-                    # still pending and the panel must keep showing it.
-                    #
-                    # And: only pop if device is still online — if it has
-                    # rebooted offline, keep the bump target visible until the
-                    # device comes back with updated sw_version.
-                    # _trigger_device_online_checks pops the cache once it
-                    # confirms device_v >= yaml_v.
-                    if self._operation in ("upload", "force_install"):
+                    # compile and clean install nothing: keep the project bump
+                    # and any pending install for those
+                    operation = item.mode or self._operation
+                    if operation in ("upload", "force_install"):
+                        recent = data.setdefault("recent_successful_updates", {})
+                        recent[item.device_id] = datetime.now()
                         data.setdefault("recent_flash", {})[item.device_id] = datetime.now()
+
+                        # Only pop pv_cache if the device is still online. If it
+                        # went offline, keep the bump target visible until it
+                        # comes back with an updated sw_version
                         from homeassistant.helpers import entity_registry as er
                         from . import _is_device_online
                         ent_reg = er.async_get(self.hass)
@@ -349,19 +356,21 @@ class UpdateQueue:
                             pv_cache = data.get("project_version_cache", {})
                             pv_cache.pop(item.device_id, None)
 
-                    pending_project = data.get("pending_project_installs", {})
-                    if pending_project:
-                        pending_project.pop(item.device_id, None)
+                        pending_project = data.get("pending_project_installs", {})
+                        if pending_project:
+                            pending_project.pop(item.device_id, None)
 
-                    settings = data.get("settings", {})
-                    pending_force = settings.get("pending_force_installs", {})
-                    if pending_force.pop(item.device_id, None) is not None:
-                        store = data.get("store")
-                        if store:
-                            self.hass.async_create_task(store.async_save(settings))
+                        settings = data.get("settings", {})
+                        pending_force = settings.get("pending_force_installs", {})
+                        if pending_force.pop(item.device_id, None) is not None:
+                            store = data.get("store")
+                            if store:
+                                self.hass.async_create_task(store.async_save(settings))
+                    elif operation == "compile":
+                        await self._remember_compiled(item)
 
                     self.hass.bus.async_fire("esphome_update_manager_devices_updated")
-
+                    
                 self.hass.bus.async_fire(
                     "esphome_update_manager_progress",
                     {"results": self.results, "summary": self.summary, "operation": self.operation},
@@ -520,6 +529,57 @@ class UpdateQueue:
                 if not item.is_force_install:
                     item.to_version = item.from_version
 
+    async def _remember_compiled(self, item: DeviceUpdateResult) -> None:
+        """Note on a pending install which firmware has been built for it."""
+        data = self.hass.data[DOMAIN]
+        settings = data.get("settings", {})
+        entry = settings.get("pending_force_installs", {}).get(item.device_id)
+        if entry is None or not item.signature:
+            return
+
+        entry["compiled"] = {
+            **item.signature,
+            "compiled_at": datetime.now().isoformat(),
+        }
+        store = data.get("store")
+        if store:
+            await store.async_save(settings)
+
+    async def _signature_after_compile(
+        self,
+        coordinator,
+        configuration: str,
+        item: DeviceUpdateResult,
+        before: dict | None,
+        config_before: dict | None,
+    ) -> dict | None:
+        """Return the signature of the firmware that was just built.
+
+        The builder only updates the config hash once a compile has finished,
+        so it is read again. If the YAML changed during the build, the old
+        signature is kept, which triggers a rebuild later on.
+        """
+        from . import _get_build_signature
+
+        # Give the builder a moment to store the new hash
+        await asyncio.sleep(3)
+        try:
+            if coordinator is self.hass.data[DOMAIN].get("external_dashboard"):
+                await coordinator.async_refresh()
+            else:
+                manager = self.hass.data.get("esphome_dashboard_manager")
+                dashboard = manager.async_get() if manager else None
+                if dashboard:
+                    await dashboard.async_refresh()
+            config_after = await coordinator.async_get_config(configuration)
+        except Exception as err:
+            _LOGGER.debug("Could not re-read build info for %s: %s", item.name, err)
+            return before
+
+        if config_before is None or config_after != config_before:
+            return before
+        return _get_build_signature(self.hass, item.device_id) or before
+
     async def _skip_if_offline(self, item: DeviceUpdateResult) -> bool:
         """Mark the item as skipped if the device is offline (e.g. deep sleep)."""
         from homeassistant.helpers import entity_registry as er
@@ -537,10 +597,13 @@ class UpdateQueue:
         if item.requeue:
             data = self.hass.data[DOMAIN]
             settings = data.get("settings", {})
-            settings.setdefault("pending_force_installs", {})[item.device_id] = {
+            entry = {
                 "name": item.name,
                 "queued_at": datetime.now().isoformat(),
             }
+            if item.signature:
+                entry["compiled"] = {**item.signature}
+            settings.setdefault("pending_force_installs", {})[item.device_id] = entry
             store = data.get("store")
             if store:
                 await store.async_save(settings)
@@ -571,8 +634,11 @@ class UpdateQueue:
             item.finished_at = datetime.now()
             return
 
+        # A queue item can override the operation of the run
+        operation = item.mode or getattr(self, "_operation", "force_install")
+
         # Compile-only and clean don't need the device to be online
-        if getattr(self, "_operation", "force_install") in ("force_install", "upload"):
+        if operation in ("force_install", "upload"):
             if await self._skip_if_offline(item):
                 return
 
@@ -622,8 +688,6 @@ class UpdateQueue:
             configuration = f"{configuration}.yaml"
 
         # Handle partial operations (clean / compile-only / upload-only)
-        operation = getattr(self, "_operation", "force_install")
-
         if operation in ("clean", "compile", "upload"):
             if self._cancelled:
                 item.status = STATUS_CANCELLED
@@ -685,27 +749,49 @@ class UpdateQueue:
                     self.hass, item.device_id
                 )
 
+            if operation == "compile":
+                # Taken before compiling: a YAML edit made during the build
+                # then shows up as a different hash later on
+                from . import _get_build_signature
+                item.signature = _get_build_signature(self.hass, item.device_id)
+                config_before = await coordinator.async_get_config(configuration)
+
             if operation == "clean":
                 success = await coordinator.async_clean(configuration)
                 error_msg = "Clean failed — check ESPHome dashboard for details"
             elif operation == "compile":
                 success = await coordinator.async_compile(configuration)
                 error_msg = "Compile failed — check ESPHome dashboard for details"
+                if success:
+                    item.signature = await self._signature_after_compile(
+                        coordinator, configuration, item, item.signature, config_before
+                    )
             else:  # upload
                 from . import _resolve_ota_port
                 ota_port = _resolve_ota_port(self.hass, item.device_id)
                 success = await coordinator.async_upload(configuration, ota_port)
                 error_msg = "OTA upload failed — check ESPHome dashboard for details"
 
-            if not success:
-                item.status = STATUS_FAILED
-                item.error = error_msg
+            if not success and item.mode == "upload":
+                # Pre-built firmware could not be uploaded (e.g. build files
+                # were cleaned): continue with a full install below
+                if await self._skip_if_offline(item):
+                    return
+                _LOGGER.warning(
+                    "Upload of pre-built firmware failed for %s, doing a full install",
+                    display_name,
+                )
+                item.mode = None
             else:
-                item.status = STATUS_SUCCESS
+                if not success:
+                    item.status = STATUS_FAILED
+                    item.error = error_msg
+                else:
+                    item.status = STATUS_SUCCESS
 
-            item.finished_at = datetime.now()
-            _LOGGER.info("%s completed for %s: %s", operation, display_name, item.status)
-            return
+                item.finished_at = datetime.now()
+                _LOGGER.info("%s completed for %s: %s", operation, display_name, item.status)
+                return
 
         # Default: full force install (compile + upload) — existing flow below
         from . import _build_to_version, _get_local_esphome_builder_version, _get_external_dashboard_version
@@ -726,6 +812,7 @@ class UpdateQueue:
             )
 
         yaml_project_version = None
+        config = None
         try:
             config = await coordinator.async_get_config(configuration)
             if config:
@@ -741,7 +828,7 @@ class UpdateQueue:
             configuration,
             "external" if coordinator == external_coordinator else "local",
         )
-
+        
         # Step 1: Compile
         if self._cancelled:
             item.status = STATUS_CANCELLED
@@ -760,12 +847,22 @@ class UpdateQueue:
                 self.hass, item.device_id
             )
 
+        from . import _get_build_signature
+        signature = _get_build_signature(self.hass, item.device_id)
+
         compile_success = await coordinator.async_compile(configuration)
         if not compile_success:
             item.status = STATUS_FAILED
             item.error = "Compile failed — check ESPHome dashboard for details"
             item.finished_at = datetime.now()
             return
+
+        # Lets a requeued install skip the compile next time
+        item.signature = signature
+        if item.requeue:
+            item.signature = await self._signature_after_compile(
+                coordinator, configuration, item, signature, config
+            )
 
         if await self._skip_if_offline(item):
             return
